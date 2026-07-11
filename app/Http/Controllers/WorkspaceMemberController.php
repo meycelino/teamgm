@@ -16,17 +16,28 @@ class WorkspaceMemberController extends Controller
     {
         $user = $request->user();
         $workspaceId = $user->current_workspace_id ?? $user->workspaces()->first()?->id;
+        $workspace = $workspaceId ? Workspace::find($workspaceId) : null;
 
         $members = $workspaceId
-            ? Workspace::find($workspaceId)?->members()
+            ? $workspace?->members()
                 ->select('users.id', 'users.name', 'users.email', 'users.avatar')
                 ->withPivot('role', 'joined_at')
                 ->get()
-                ->map(fn ($u) => array_merge($u->toArray(), ['avatar_url' => $u->avatar_url]))
+                ->map(fn ($u) => array_merge($u->toArray(), [
+                    'avatar_url' => $u->avatar_url,
+                    'system_roles' => $u->getRoleNames()->values(),
+                    'is_super_admin' => $u->hasRole('super-admin'),
+                ]))
             : collect();
+
+        $memberRole = $workspace?->workspaceMembers()->where('user_id', $user->id)->value('role');
 
         return Inertia::render('Team/Index', [
             'members' => $members,
+            'workspace' => $workspace,
+            'canManage' => in_array($memberRole, ['owner', 'admin']),
+            'canManageSystemRoles' => $user->hasRole('super-admin'),
+            'currentUserWorkspaceRole' => $memberRole,
         ]);
     }
 

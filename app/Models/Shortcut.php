@@ -5,10 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Shortcut extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, LogsActivity;
 
     protected $fillable = [
         'workspace_id',
@@ -24,15 +26,24 @@ class Shortcut extends Model
         'target',
         'scope',
         'order',
+        'sort_order',
         'is_active',
+        'show_on_dashboard',
         'is_favorite',
     ];
 
     protected $casts = [
         'order' => 'integer',
+        'sort_order' => 'integer',
         'is_active' => 'boolean',
+        'show_on_dashboard' => 'boolean',
         'is_favorite' => 'boolean',
     ];
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()->logFillable()->logOnlyDirty();
+    }
 
     public function user(): BelongsTo
     {

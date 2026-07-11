@@ -52,6 +52,11 @@ class ProjectPolicy
         return $this->isWorkspaceOwnerOrAdmin($user, $project);
     }
 
+    public function restore(User $user, Project $project): bool
+    {
+        return $this->delete($user, $project);
+    }
+
     public function manageTasks(User $user, Project $project): bool
     {
         if ($this->isWorkspaceOwnerOrAdmin($user, $project)) return true;

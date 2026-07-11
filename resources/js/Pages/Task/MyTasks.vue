@@ -79,7 +79,7 @@ function dueLabel(task: any) {
             <div
                 v-for="task in filtered"
                 :key="task.id"
-                class="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors"
+                class="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
                 <!-- Priority dot -->
                 <div class="mt-1 flex-shrink-0">

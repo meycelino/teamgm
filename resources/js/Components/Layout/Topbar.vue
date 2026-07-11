@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
+import { useTheme } from '@/composables/useTheme';
 import {
     Bars3Icon,
     MagnifyingGlassIcon,
@@ -25,10 +26,13 @@ const emit = defineEmits<{
 
 const page = usePage();
 const unreadCount = computed(() => (page.props.unreadNotificationsCount as number) ?? 0);
+const { isDark, toggleTheme } = useTheme();
 
 const showUserMenu = ref(false);
 const showQuickAdd = ref(false);
 const searchQuery = ref('');
+const quickAddRef = ref<HTMLElement | null>(null);
+const userMenuRef = ref<HTMLElement | null>(null);
 
 const logout = () => {
     router.post(route('logout'));
@@ -39,6 +43,21 @@ const search = () => {
         router.get(route('search'), { q: searchQuery.value });
     }
 };
+
+const handleOutsideClick = (event: MouseEvent) => {
+    const target = event.target as Node;
+
+    if (quickAddRef.value && !quickAddRef.value.contains(target)) {
+        showQuickAdd.value = false;
+    }
+
+    if (userMenuRef.value && !userMenuRef.value.contains(target)) {
+        showUserMenu.value = false;
+    }
+};
+
+onMounted(() => document.addEventListener('click', handleOutsideClick));
+onBeforeUnmount(() => document.removeEventListener('click', handleOutsideClick));
 </script>
 
 <template>
@@ -73,7 +92,7 @@ const search = () => {
 
         <div class="flex items-center gap-2 ml-auto">
             <!-- Quick Add -->
-            <div class="relative">
+            <div ref="quickAddRef" class="relative">
                 <button
                     @click="showQuickAdd = !showQuickAdd"
                     class="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors"
@@ -84,7 +103,6 @@ const search = () => {
                 <div
                     v-if="showQuickAdd"
                     class="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-50"
-                    v-click-outside="() => showQuickAdd = false"
                 >
                     <div class="py-1">
                         <Link :href="route('projects.create')" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -114,8 +132,18 @@ const search = () => {
                 </span>
             </Link>
 
+            <button
+                type="button"
+                class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400"
+                :title="isDark ? 'Aktifkan light mode' : 'Aktifkan dark mode'"
+                @click="toggleTheme"
+            >
+                <SunIcon v-if="isDark" class="w-5 h-5" />
+                <MoonIcon v-else class="w-5 h-5" />
+            </button>
+
             <!-- User Menu -->
-            <div class="relative">
+            <div ref="userMenuRef" class="relative">
                 <button
                     @click="showUserMenu = !showUserMenu"
                     class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"

@@ -8,6 +8,7 @@ import {
     CalendarDaysIcon,
     DocumentTextIcon,
     BookmarkIcon,
+    ChatBubbleBottomCenterTextIcon,
     UsersIcon,
     BellIcon,
     Cog6ToothIcon,
@@ -26,16 +27,24 @@ const emit = defineEmits<{
 
 const page = usePage();
 
-const navItems = [
-    { name: 'Dashboard',     href: route('dashboard'),    icon: HomeIcon },
-    { name: 'My Tasks',      href: route('my-tasks'),     icon: ClipboardDocumentListIcon },
-    { name: 'Projects',      href: route('projects.index'), icon: FolderIcon },
-    { name: 'Calendar',      href: route('calendar'),     icon: CalendarDaysIcon },
-    { name: 'Documents',     href: route('documents.index'), icon: DocumentTextIcon },
-    { name: 'Shortcuts',     href: route('shortcuts.index'), icon: BookmarkIcon },
-    { name: 'Team',          href: route('team'),         icon: UsersIcon },
-    { name: 'Notifications', href: route('notifications.index'), icon: BellIcon },
-];
+const navItems = computed(() => {
+    const items = [
+        { name: 'Dashboard', href: route('dashboard'), icon: HomeIcon },
+        { name: 'My Tasks', href: route('my-tasks'), icon: ClipboardDocumentListIcon },
+        { name: 'Projects', href: route('projects.index'), icon: FolderIcon },
+        { name: 'Calendar', href: route('calendar'), icon: CalendarDaysIcon },
+        { name: 'Documents', href: route('documents.index'), icon: DocumentTextIcon },
+        { name: 'Shortcut Manager', href: route('shortcuts.index'), icon: BookmarkIcon },
+        { name: 'Team', href: route('team'), icon: UsersIcon },
+        { name: 'Notifications', href: route('notifications.index'), icon: BellIcon },
+    ];
+
+    if (page.props.auth?.user?.can_manage_quotes) {
+        items.splice(6, 0, { name: 'Quote Manager', href: route('quotes.index'), icon: ChatBubbleBottomCenterTextIcon });
+    }
+
+    return items;
+});
 
 const isActive = (href: string) => page.url.startsWith(href.replace(window.location.origin, ''));
 </script>

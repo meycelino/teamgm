@@ -10,6 +10,7 @@ use App\Http\Controllers\BoardColumnController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskMoveController;
 use App\Http\Controllers\TaskCommentController;
+use App\Http\Controllers\TaskCommentReactionController;
 use App\Http\Controllers\TaskAttachmentController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ChecklistItemController;
@@ -18,7 +19,10 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\CalendarController;
+use App\Http\Controllers\CalendarEventController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QuoteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -33,12 +37,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Calendar
     Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar');
+    Route::post('/calendar/events', [CalendarEventController::class, 'store'])->name('calendar-events.store');
+    Route::put('/calendar/events/{event}', [CalendarEventController::class, 'update'])->name('calendar-events.update');
+    Route::delete('/calendar/events/{event}', [CalendarEventController::class, 'destroy'])->name('calendar-events.destroy');
 
     // Global Search
     Route::get('/search', [SearchController::class, 'index'])->name('search');
 
     // Team
     Route::get('/team', [WorkspaceMemberController::class, 'team'])->name('team');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
     // Workspaces
     Route::post('/workspaces/{workspace}/switch', [WorkspaceController::class, 'switch'])->name('workspaces.switch');
@@ -58,6 +68,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
     Route::patch('/projects/{project}', [ProjectController::class, 'update']);
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
+    Route::post('/projects/{projectId}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
     Route::post('/projects/{project}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
 
     // Project Members
@@ -74,12 +85,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Board Columns (nested under project + board for authorization)
     Route::post('/projects/{project}/boards/{board}/columns', [BoardColumnController::class, 'store'])->name('columns.store');
     Route::put('/projects/{project}/boards/{board}/columns/{column}', [BoardColumnController::class, 'update'])->name('columns.update');
+    Route::patch('/projects/{project}/boards/{board}/columns/{column}', [BoardColumnController::class, 'update']);
     Route::delete('/projects/{project}/boards/{board}/columns/{column}', [BoardColumnController::class, 'destroy'])->name('columns.destroy');
     Route::post('/projects/{project}/boards/{board}/columns/reorder', [BoardColumnController::class, 'reorder'])->name('columns.reorder');
 
     // Tasks
+    Route::get('/tasks/create', [TaskController::class, 'create'])->name('tasks.create');
     Route::post('/tasks', [TaskController::class, 'store'])->name('tasks.store');
     Route::get('/tasks/{task}', [TaskController::class, 'show'])->name('tasks.show');
+    Route::get('/tasks/{task}/edit', [TaskController::class, 'edit'])->name('tasks.edit');
     Route::put('/tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
     Route::patch('/tasks/{task}', [TaskController::class, 'update']);
     Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
@@ -88,10 +102,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Task Comments
     Route::post('/tasks/{task}/comments', [TaskCommentController::class, 'store'])->name('task-comments.store');
     Route::put('/tasks/{task}/comments/{comment}', [TaskCommentController::class, 'update'])->name('task-comments.update');
+    Route::patch('/tasks/{task}/comments/{comment}', [TaskCommentController::class, 'update']);
     Route::delete('/tasks/{task}/comments/{comment}', [TaskCommentController::class, 'destroy'])->name('task-comments.destroy');
+    Route::post('/tasks/{task}/comments/{comment}/reactions/toggle', [TaskCommentReactionController::class, 'toggle'])->name('task-comment-reactions.toggle');
 
     // Task Attachments
+    Route::get('/tasks/{task}/attachments/{attachment}', [TaskAttachmentController::class, 'show'])->name('task-attachments.show');
     Route::post('/tasks/{task}/attachments', [TaskAttachmentController::class, 'store'])->name('task-attachments.store');
+    Route::post('/tasks/{task}/attachments/reorder', [TaskAttachmentController::class, 'reorder'])->name('task-attachments.reorder');
     Route::delete('/tasks/{task}/attachments/{attachment}', [TaskAttachmentController::class, 'destroy'])->name('task-attachments.destroy');
 
     // Checklists
@@ -113,7 +131,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/shortcuts/{shortcut}', [ShortcutController::class, 'update']);
     Route::delete('/shortcuts/{shortcut}', [ShortcutController::class, 'destroy'])->name('shortcuts.destroy');
     Route::post('/shortcuts/reorder', [ShortcutController::class, 'reorder'])->name('shortcuts.reorder');
+    Route::patch('/shortcuts/{shortcut}/toggle-dashboard', [ShortcutController::class, 'toggleDashboard'])->name('shortcuts.toggle-dashboard');
     Route::post('/shortcuts/{shortcut}/toggle-favorite', [ShortcutController::class, 'toggleFavorite'])->name('shortcuts.toggle-favorite');
+
+    // Quotes
+    Route::get('/quotes', [QuoteController::class, 'index'])->name('quotes.index');
+    Route::post('/quotes', [QuoteController::class, 'store'])->name('quotes.store');
+    Route::put('/quotes/{quote}', [QuoteController::class, 'update'])->name('quotes.update');
+    Route::delete('/quotes/{quote}', [QuoteController::class, 'destroy'])->name('quotes.destroy');
 
     // Documents
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');

@@ -72,6 +72,7 @@ class WorkspaceController extends Controller
             'workspace' => $workspace,
             'members'   => $members,
             'canManage' => $canManage,
+            'canDelete' => $workspace->owner_id === $request->user()->id,
         ]);
     }
 

@@ -7,6 +7,8 @@ use App\Models\BoardColumn;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Workspace;
+use App\Models\WorkspaceMember;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,18 +16,24 @@ use Inertia\Response;
 
 class ProjectController extends Controller
 {
+    private const PROJECT_UNDO_WINDOW_MINUTES = 15;
+
     public function index(Request $request): Response
     {
         $user = $request->user();
         $workspaceId = $user->current_workspace_id
             ?? $user->workspaces()->first()?->id;
 
+        $isWorkspaceAdmin = WorkspaceMember::where('workspace_id', $workspaceId)
+            ->where('user_id', $user->id)
+            ->whereIn('role', ['owner', 'admin'])
+            ->exists();
+
         $projects = Project::where('workspace_id', $workspaceId)
-            ->whereHas('members', fn ($q) => $q->where('user_id', $user->id))
-            ->orWhere(function ($q) use ($workspaceId, $user) {
-                $q->where('workspace_id', $workspaceId)
-                  ->where('manager_id', $user->id);
-            })
+            ->when(!$isWorkspaceAdmin, fn ($q) => $q->where(function ($sq) use ($user) {
+                $sq->whereHas('members', fn ($memberQuery) => $memberQuery->where('user_id', $user->id))
+                    ->orWhere('manager_id', $user->id);
+            }))
             ->with(['manager:id,name,avatar'])
             ->withCount(['tasks', 'tasks as completed_tasks_count' => fn ($q) => $q->where('status', 'done')])
             ->orderByDesc('updated_at')
@@ -70,6 +78,8 @@ class ProjectController extends Controller
             'cover_color' => 'nullable|string|max:7',
         ]);
 
+        $validated['progress'] = 0;
+
         $project = Project::create(array_merge($validated, [
             'workspace_id' => $workspaceId,
             'status'       => 'draft',
@@ -113,11 +123,35 @@ class ProjectController extends Controller
         $project->load([
             'manager:id,name,avatar',
             'members:id,name,avatar,email',
-            'boards.columns',
+            'boards.columns.tasks.assignee:id,name,avatar',
+            'boards.columns.tasks.labels',
+            'documents' => fn ($q) => $q->latest(),
+            'documents.user:id,name',
+            'shortcuts' => fn ($q) => $q->where('is_active', true)->orderBy('order')->orderBy('name'),
         ]);
+
+        $workspaceMembers = $project->workspace
+            ->members()
+            ->select('users.id', 'users.name', 'users.avatar', 'users.email')
+            ->get()
+            ->map(fn ($user) => array_merge($user->toArray(), ['avatar_url' => $user->avatar_url]));
+
+        $activities = \Spatie\Activitylog\Models\Activity::query()
+            ->where(function ($q) use ($project) {
+                $q->where(fn ($sq) => $sq
+                    ->where('subject_type', Project::class)
+                    ->where('subject_id', $project->id))
+                    ->orWhere('properties->project_id', $project->id);
+            })
+            ->with('causer:id,name,avatar')
+            ->latest()
+            ->limit(30)
+            ->get();
 
         return Inertia::render('Project/Show/Index', [
             'project' => $project,
+            'workspaceMembers' => $workspaceMembers,
+            'activities' => $activities,
         ]);
     }
 
@@ -152,6 +186,10 @@ class ProjectController extends Controller
             'progress'    => 'nullable|integer|min:0|max:100',
         ]);
 
+        if (array_key_exists('progress', $validated) && $validated['progress'] === null) {
+            $validated['progress'] = 0;
+        }
+
         $project->update($validated);
 
         return back()->with('success', 'Project diperbarui.');
@@ -161,9 +199,46 @@ class ProjectController extends Controller
     {
         $this->authorize('delete', $project);
 
+        $projectName = $project->name;
+        $projectId = $project->id;
         $project->delete();
 
-        return redirect()->route('projects.index')->with('success', 'Project dihapus.');
+        return redirect()
+            ->route('projects.index')
+            ->with('success', "Project {$projectName} dihapus.")
+            ->with('undo', [
+                'type' => 'project_delete',
+                'label' => "Project {$projectName} dihapus.",
+                'action_label' => 'Undo',
+                'shortcut' => 'Ctrl+Z',
+                'url' => route('projects.restore', $projectId),
+                'expires_at' => now()->addMinutes(self::PROJECT_UNDO_WINDOW_MINUTES)->toIso8601String(),
+            ]);
+    }
+
+    public function restore(Request $request, int $projectId): RedirectResponse
+    {
+        $project = Project::withTrashed()->findOrFail($projectId);
+
+        $this->authorize('restore', $project);
+
+        if (!$project->trashed()) {
+            return redirect()
+                ->route('projects.show', $project)
+                ->with('error', 'Project tidak dalam status terhapus.');
+        }
+
+        if ($this->undoWindowExpired($project->deleted_at)) {
+            return redirect()
+                ->route('projects.index')
+                ->with('error', 'Batas waktu undo project sudah habis.');
+        }
+
+        $project->restore();
+
+        return redirect()
+            ->route('projects.show', $project)
+            ->with('success', "Project {$project->name} berhasil dikembalikan.");
     }
 
     public function archive(Project $project): RedirectResponse
@@ -173,5 +248,14 @@ class ProjectController extends Controller
         $project->update(['status' => 'archived']);
 
         return back()->with('success', 'Project diarsipkan.');
+    }
+
+    private function undoWindowExpired(?CarbonInterface $deletedAt): bool
+    {
+        if (!$deletedAt) {
+            return true;
+        }
+
+        return $deletedAt->lt(now()->subMinutes(self::PROJECT_UNDO_WINDOW_MINUTES));
     }
 }

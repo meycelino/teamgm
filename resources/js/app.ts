@@ -1,12 +1,15 @@
 import '../css/app.css';
 import './bootstrap';
+import { initializeTheme } from './composables/useTheme';
 
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, DefineComponent, h } from 'vue';
-import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { ZiggyVue } from 'ziggy-js';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'MWork Project Hub';
+
+initializeTheme();
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,

@@ -69,7 +69,7 @@ const totalCount = () =>
                         <FolderIcon class="w-4 h-4" /> Projects ({{ results.projects.length }})
                     </h2>
                     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
-                        <a v-for="p in results.projects" :key="p.id" :href="route('projects.show', p.id)" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-750">
+                        <a v-for="p in results.projects" :key="p.id" :href="route('projects.show', p.id)" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-800">
                             <div class="w-3 h-3 rounded-full" :style="{ backgroundColor: p.cover_color || '#6366f1' }" />
                             <span class="text-sm text-gray-900 dark:text-white">{{ p.name }}</span>
                         </a>
@@ -82,7 +82,7 @@ const totalCount = () =>
                         <CheckCircleIcon class="w-4 h-4" /> Tasks ({{ results.tasks.length }})
                     </h2>
                     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
-                        <a v-for="t in results.tasks" :key="t.id" :href="route('tasks.show', t.id)" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-750">
+                        <a v-for="t in results.tasks" :key="t.id" :href="route('tasks.show', t.id)" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-800">
                             <span class="text-sm text-gray-900 dark:text-white">{{ t.title }}</span>
                             <span class="text-xs text-gray-400 ml-auto">{{ t.project?.name }}</span>
                         </a>
@@ -95,7 +95,7 @@ const totalCount = () =>
                         <BookmarkIcon class="w-4 h-4" /> Shortcuts ({{ results.shortcuts.length }})
                     </h2>
                     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
-                        <a v-for="s in results.shortcuts" :key="s.id" :href="s.url" target="_blank" rel="noopener" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-750">
+                        <a v-for="s in results.shortcuts" :key="s.id" :href="s.url" target="_blank" rel="noopener" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-800">
                             <span v-if="s.icon" class="text-lg">{{ s.icon }}</span>
                             <span class="text-sm text-gray-900 dark:text-white">{{ s.name }}</span>
                             <span class="text-xs text-indigo-500 ml-auto truncate max-w-[200px]">{{ s.url }}</span>
@@ -109,7 +109,7 @@ const totalCount = () =>
                         <DocumentTextIcon class="w-4 h-4" /> Documents ({{ results.documents.length }})
                     </h2>
                     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
-                        <a v-for="d in results.documents" :key="d.id" :href="d.url ?? route('documents.show', d.id)" target="_blank" rel="noopener" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-750">
+                        <a v-for="d in results.documents" :key="d.id" :href="d.url ?? route('documents.show', d.id)" target="_blank" rel="noopener" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-800">
                             <span class="text-sm text-gray-900 dark:text-white">{{ d.name }}</span>
                         </a>
                     </div>

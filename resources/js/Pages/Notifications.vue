@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { BellIcon, CheckIcon } from '@heroicons/vue/24/outline';
 import { format, parseISO } from 'date-fns';
 
@@ -45,7 +45,16 @@ function markAllRead() {
                 >
                     <div :class="['w-2 h-2 mt-2 rounded-full flex-shrink-0', !notif.read_at ? 'bg-indigo-500' : 'bg-gray-300']" />
                     <div class="flex-1 min-w-0">
-                        <p class="text-sm text-gray-900 dark:text-white">{{ notif.data?.message ?? notif.data?.title ?? 'Notification' }}</p>
+                        <p v-if="notif.data?.title" class="text-sm font-medium text-gray-900 dark:text-white">{{ notif.data.title }}</p>
+                        <Link
+                            v-if="notif.data?.url"
+                            :href="notif.data.url"
+                            class="mt-0.5 block text-sm text-gray-700 hover:text-indigo-600 dark:text-gray-300 dark:hover:text-indigo-400"
+                            @click="!notif.read_at && markRead(notif.id)"
+                        >
+                            {{ notif.data?.message ?? 'Notification' }}
+                        </Link>
+                        <p v-else class="text-sm text-gray-900 dark:text-white">{{ notif.data?.message ?? notif.data?.title ?? 'Notification' }}</p>
                         <p class="text-xs text-gray-400 mt-1">{{ format(parseISO(notif.created_at), 'dd MMM yyyy · HH:mm') }}</p>
                     </div>
                     <button

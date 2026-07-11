@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Board;
 use App\Models\Project;
+use Spatie\Activitylog\Models\Activity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ class BoardController extends Controller
     public function show(Project $project, Board $board): Response
     {
         $this->authorize('view', $project);
+        abort_unless($board->project_id === $project->id, 404);
 
         $board->load([
             'columns' => fn ($q) => $q->orderBy('order'),
@@ -25,10 +27,23 @@ class BoardController extends Controller
 
         $members = $project->members()->select('users.id', 'users.name', 'users.avatar')->get();
 
+        $activities = Activity::query()
+            ->where(function ($q) use ($project) {
+                $q->where(fn ($sq) => $sq
+                    ->where('subject_type', Board::class)
+                    ->whereIn('subject_id', $project->boards()->pluck('id')))
+                  ->orWhere('properties->project_id', $project->id);
+            })
+            ->with('causer:id,name,avatar')
+            ->latest()
+            ->limit(20)
+            ->get();
+
         return Inertia::render('Project/Board', [
             'project' => $project->load('boards'),
             'board'   => $board,
             'members' => $members,
+            'activities' => $activities,
         ]);
     }
 
@@ -38,6 +53,7 @@ class BoardController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
+            'description' => 'nullable|string|max:500',
         ]);
 
         $order = Board::where('project_id', $project->id)->max('order') + 1;
@@ -45,6 +61,7 @@ class BoardController extends Controller
         Board::create([
             'project_id' => $project->id,
             'name'       => $validated['name'],
+            'description'=> $validated['description'] ?? null,
             'order'      => $order,
         ]);
 
@@ -54,8 +71,14 @@ class BoardController extends Controller
     public function update(Request $request, Project $project, Board $board): RedirectResponse
     {
         $this->authorize('update', $project);
+        abort_unless($board->project_id === $project->id, 404);
 
-        $board->update($request->validate(['name' => 'required|string|max:100']));
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $board->update($validated);
 
         return back()->with('success', 'Board diperbarui.');
     }
@@ -63,6 +86,7 @@ class BoardController extends Controller
     public function destroy(Project $project, Board $board): RedirectResponse
     {
         $this->authorize('update', $project);
+        abort_unless($board->project_id === $project->id, 404);
 
         if ($board->is_default) {
             return back()->with('error', 'Board default tidak dapat dihapus.');

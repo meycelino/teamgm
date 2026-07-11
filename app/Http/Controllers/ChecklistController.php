@@ -13,10 +13,16 @@ class ChecklistController extends Controller
     {
         $this->authorize('update', $task);
 
-        $validated = $request->validate(['name' => 'required|string|max:200']);
+        $validated = $request->validate([
+            'title' => 'required_without:name|string|max:200',
+            'name' => 'required_without:title|string|max:200',
+        ]);
 
         $order = $task->checklists()->max('order') + 1;
-        $checklist = $task->checklists()->create([...$validated, 'order' => $order]);
+        $checklist = $task->checklists()->create([
+            'title' => $validated['title'] ?? $validated['name'],
+            'order' => $order,
+        ]);
 
         return response()->json($checklist->load('items'), 201);
     }
@@ -25,7 +31,12 @@ class ChecklistController extends Controller
     {
         $this->authorize('update', $task);
 
-        $checklist->update($request->validate(['name' => 'required|string|max:200']));
+        $validated = $request->validate([
+            'title' => 'required_without:name|string|max:200',
+            'name' => 'required_without:title|string|max:200',
+        ]);
+
+        $checklist->update(['title' => $validated['title'] ?? $validated['name']]);
 
         return response()->json($checklist);
     }

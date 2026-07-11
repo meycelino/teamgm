@@ -18,12 +18,15 @@ class TaskMoveController extends Controller
             'order'           => 'nullable|integer|min:0',
         ]);
 
-        $column = BoardColumn::findOrFail($request->board_column_id);
+        $column = BoardColumn::with('board')->findOrFail($request->board_column_id);
+
+        abort_if($column->board?->project_id !== $task->project_id, 422, 'Kolom board tidak sesuai dengan project task.');
 
         $task->update([
             'board_column_id' => $column->id,
             'board_id'        => $column->board_id,
             'status'          => $column->auto_complete ? 'done' : $task->status,
+            'progress'        => $column->auto_complete ? 100 : ($task->progress ?? 0),
             'completed_at'    => $column->auto_complete ? now() : null,
             'completed_by'    => $column->auto_complete ? $request->user()->id : null,
         ]);

@@ -18,15 +18,29 @@ const filtered = computed(() =>
 );
 
 function destroy(id: number) {
+    if (!window.confirm('Hapus dokumen ini?')) return;
+
     router.delete(route('documents.destroy', id), { preserveScroll: true });
 }
 
 const typeColors: Record<string, string> = {
-    link:    'bg-blue-100 text-blue-700',
-    file:    'bg-green-100 text-green-700',
-    embed:   'bg-purple-100 text-purple-700',
-    note:    'bg-amber-100 text-amber-700',
+    google_drive: 'bg-blue-100 text-blue-700',
+    google_docs: 'bg-indigo-100 text-indigo-700',
+    google_sheets: 'bg-emerald-100 text-emerald-700',
+    pdf: 'bg-red-100 text-red-700',
+    image: 'bg-fuchsia-100 text-fuchsia-700',
+    website: 'bg-sky-100 text-sky-700',
+    github: 'bg-gray-100 text-gray-700',
+    hosting: 'bg-amber-100 text-amber-700',
+    design: 'bg-purple-100 text-purple-700',
+    contract: 'bg-orange-100 text-orange-700',
+    report: 'bg-teal-100 text-teal-700',
+    other: 'bg-gray-100 text-gray-600',
 };
+
+function typeLabel(type: string) {
+    return type.replace('google_', 'Google ').replace('_', ' ');
+}
 </script>
 
 <template>
@@ -62,7 +76,7 @@ const typeColors: Record<string, string> = {
             <div
                 v-for="doc in filtered"
                 :key="doc.id"
-                class="flex items-start gap-4 p-4 group hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors"
+                class="flex items-start gap-4 p-4 group hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
                 <div class="w-8 h-8 flex-shrink-0 rounded-lg bg-indigo-100 flex items-center justify-center">
                     <LinkIcon class="w-4 h-4 text-indigo-600" />
@@ -77,7 +91,7 @@ const typeColors: Record<string, string> = {
                             class="text-sm font-medium text-gray-900 dark:text-white hover:text-indigo-600"
                         >{{ doc.title }}</a>
                         <span v-else class="text-sm font-medium text-gray-900 dark:text-white">{{ doc.title }}</span>
-                        <span :class="['text-xs px-2 py-0.5 rounded-full font-medium', typeColors[doc.type] ?? 'bg-gray-100 text-gray-600']">{{ doc.type }}</span>
+                        <span :class="['text-xs px-2 py-0.5 rounded-full font-medium capitalize', typeColors[doc.type] ?? 'bg-gray-100 text-gray-600']">{{ typeLabel(doc.type) }}</span>
                     </div>
                     <p v-if="doc.description" class="text-xs text-gray-500 mt-0.5 line-clamp-1">{{ doc.description }}</p>
                     <p class="text-xs text-gray-400 mt-1">

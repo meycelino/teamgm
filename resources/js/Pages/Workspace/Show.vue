@@ -8,6 +8,7 @@ const props = defineProps<{
     workspace: any;
     members: any[];
     canManage: boolean;
+    canDelete: boolean;
 }>();
 
 const settingsForm = useForm({
@@ -29,7 +30,15 @@ function invite() {
 }
 
 function removeMember(memberId: number) {
+    if (!window.confirm('Hapus member dari workspace ini?')) return;
+
     router.delete(route('workspace-members.destroy', { workspace: props.workspace.id, member: memberId }));
+}
+
+function deleteWorkspace() {
+    if (!window.confirm('Hapus workspace ini? Semua project di workspace ini akan tidak terlihat.')) return;
+
+    router.delete(route('workspaces.destroy', props.workspace.id));
 }
 
 const roleColors: Record<string, string> = {
@@ -67,6 +76,14 @@ const roleColors: Record<string, string> = {
                         </button>
                     </div>
                 </form>
+            </div>
+
+            <div v-if="canDelete" class="bg-white dark:bg-gray-800 rounded-xl border border-red-200 dark:border-red-900/50 p-5">
+                <h2 class="font-semibold text-red-700 dark:text-red-400 mb-2">Danger Zone</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Hapus workspace jika sudah tidak digunakan. Aksi ini dibatasi untuk owner.</p>
+                <button @click="deleteWorkspace" class="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg">
+                    Hapus Workspace
+                </button>
             </div>
 
             <!-- Members -->

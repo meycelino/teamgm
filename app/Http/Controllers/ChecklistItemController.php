@@ -17,7 +17,7 @@ class ChecklistItemController extends Controller
         $validated = $request->validate(['content' => 'required|string|max:500']);
 
         $order = $checklist->items()->max('order') + 1;
-        $item = $checklist->items()->create([...$validated, 'order' => $order, 'is_checked' => false]);
+        $item = $checklist->items()->create([...$validated, 'order' => $order, 'is_completed' => false]);
 
         return response()->json($item, 201);
     }
@@ -28,8 +28,13 @@ class ChecklistItemController extends Controller
 
         $validated = $request->validate([
             'content'    => 'sometimes|required|string|max:500',
-            'is_checked' => 'sometimes|boolean',
+            'is_completed' => 'sometimes|boolean',
         ]);
+
+        if (array_key_exists('is_completed', $validated)) {
+            $validated['completed_at'] = $validated['is_completed'] ? now() : null;
+            $validated['completed_by'] = $validated['is_completed'] ? $request->user()->id : null;
+        }
 
         $item->update($validated);
 

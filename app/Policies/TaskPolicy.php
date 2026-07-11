@@ -9,6 +9,15 @@ use App\Models\WorkspaceMember;
 
 class TaskPolicy
 {
+    private function hasPermission(User $user, string $permission): bool
+    {
+        try {
+            return $user->hasPermissionTo($permission);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     private function isProjectMember(User $user, Task $task): bool
     {
         $project = $task->project;
@@ -51,5 +60,23 @@ class TaskPolicy
                 ->where('user_id', $user->id)
                 ->whereIn('role', ['manager'])
                 ->exists();
+    }
+
+    public function uploadAttachment(User $user, Task $task): bool
+    {
+        return $this->isProjectMember($user, $task)
+            && $this->hasPermission($user, 'attachment.upload');
+    }
+
+    public function deleteAttachment(User $user, Task $task): bool
+    {
+        return $this->isProjectMember($user, $task)
+            && $this->hasPermission($user, 'attachment.delete');
+    }
+
+    public function reorderAttachment(User $user, Task $task): bool
+    {
+        return $this->isProjectMember($user, $task)
+            && $this->hasPermission($user, 'attachment.reorder');
     }
 }
