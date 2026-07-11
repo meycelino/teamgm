@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Select-Object FullName)",
+      "PowerShell(Get-ChildItem \"C:\\\\Users\\\\meyce\" -Force | Select-Object Name, LastWriteTime, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"C:\\\\Users\\\\meyce\\\\Documents\" -Force | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"C:\\\\xampp\\\\htdocs\" -Force 2>$null | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"}; Get-ChildItem \"C:\\\\laragon\\\\www\" -Force 2>$null | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-PSDrive -PSProvider FileSystem | Select-Object Name, Root; Get-ChildItem \"C:\\\\\" | Select-Object Name | Where-Object {$_.Name -in @\\(\"laragon\",\"xampp\",\"wamp\",\"wamp64\",\"herd\",\"php\",\"www\"\\)})",
+      "PowerShell(Get-ChildItem \"D:\\\\\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"D:\\\\MEYCELINO WORK\" -Force | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"E:\\\\\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"}; Get-ChildItem \"F:\\\\\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"E:\\\\PROJECT\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"}; Get-ChildItem \"E:\\\\PROGRAMMING\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"E:\\\\KALTENG SITE\" | Select-Object Name, Attributes; Get-ChildItem \"E:\\\\GUNUNGMEDIA\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"E:\\\\WSL\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"}; Get-ChildItem \"E:\\\\GUNUNGMEDIA\\\\gm_pos2026\" | Select-Object Name, Attributes)",
+      "PowerShell(Get-ChildItem \"E:\\\\WSL\\\\Ubuntu\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"} | Select-Object -First 20)",
+      "PowerShell(wsl --list --verbose 2>$null)",
+      "PowerShell(Get-ChildItem \"E:\\\\PROJECT DONE\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"}; Get-ChildItem \"E:\\\\PROJECT DONE II\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell(Get-ChildItem \"E:\\\\PROJECT INSTANSI\" -ErrorAction SilentlyContinue | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"} | Select-Object -First 15; Get-ChildItem \"E:\\\\PROJECT GUNUNGMEDIA\" -ErrorAction SilentlyContinue | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"} | Select-Object -First 10)",
+      "PowerShell(Get-ChildItem \"E:\\\\PROJECT DONE\\\\PROJECT GUNUNGMEDIA\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"E:\\\\PROJECT DONE\\\\PROJECT INSTANSI\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"E:\\\\PROJECT\\\\public_html\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-ChildItem \"E:\\\\PROJECT\\\\public_html\\\\emonev\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"} | Select-Object -First 10; Get-Content \"E:\\\\PROJECT\\\\public_html\\\\emonev\\\\composer.json\" -ErrorAction SilentlyContinue | Select-Object -First 15)",
+      "PowerShell(Add-Type -Assembly System.IO.Compression.FileSystem; $zip = [System.IO.Compression.ZipFile]::OpenRead\\(\"E:\\\\KALTENG SITE\\\\smarthub.zip\"\\); $zip.Entries | Select-Object FullName | Select-Object -First 40; $zip.Dispose\\(\\))",
+      "PowerShell(Get-ChildItem \"E:\\\\GUNUNGMEDIA\\\\gm_pos2026\\\\mod\" | Select-Object Name, Attributes | Where-Object {$_.Attributes -match \"Directory\"})",
+      "PowerShell(Get-Content *)",
+      "PowerShell(composer *)",
+      "PowerShell(Get-Service *)",
+      "PowerShell(Get-Process *)",
+      "PowerShell(netstat *)",
+      "PowerShell(Get-ChildItem \"C:\\\\scoop\\\\apps\" -ErrorAction SilentlyContinue | Where-Object {$_.Name -match \"mysql|maria\"} | Select-Object Name)",
+      "PowerShell(Get-ChildItem \"C:\\\\Program Files\\\\MySQL\\\\MySQL Server 8.4\\\\bin\" | Where-Object {$_.Name -match \"mysqld|mysql\\\\.exe\"} | Select-Object Name, FullName)",
+      "PowerShell(& \"C:\\\\Program Files\\\\MySQL\\\\MySQL Server 8.4\\\\bin\\\\mysql.exe\" --version)",
+      "PowerShell(Get-WmiObject *)",
+      "PowerShell(php -m | Where-Object {$_ -match \"zip|pdo_mysql|fileinfo|gd|intl|sodium\"})",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\meyce\\\\Projects\\\\teamgm\"; php artisan tinker --execute=\"App\\\\Models\\\\User::select\\('name','email'\\)->get\\(\\)->each\\(fn\\(\\\\$u\\) => print\\(\\\\$u->email . PHP_EOL\\)\\);\" 2>&1)",
+      "PowerShell(cd C:\\\\Users\\\\meyce\\\\Projects\\\\teamgm; php -r \"require 'vendor/autoload.php'; \\\\$a = new \\\\Spatie\\\\Activitylog\\\\Support\\\\LogOptions\\(\\); echo 'OK';\" 2>&1)"
+    ]
+  }
+}
