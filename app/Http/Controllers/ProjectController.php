@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Board;
 use App\Models\BoardColumn;
+use App\Models\BusinessUnit;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Workspace;
@@ -11,6 +12,7 @@ use App\Models\WorkspaceMember;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,8 +23,7 @@ class ProjectController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $workspaceId = $user->current_workspace_id
-            ?? $user->workspaces()->first()?->id;
+        $workspaceId = $this->currentWorkspaceId($request);
 
         $isWorkspaceAdmin = WorkspaceMember::where('workspace_id', $workspaceId)
             ->where('user_id', $user->id)
@@ -48,7 +49,7 @@ class ProjectController extends Controller
     public function create(Request $request): Response
     {
         $user = $request->user();
-        $workspaceId = $user->current_workspace_id ?? $user->workspaces()->first()?->id;
+        $workspaceId = $this->currentWorkspaceId($request);
 
         $members = $workspaceId
             ? Workspace::find($workspaceId)?->members()->select('users.id', 'users.name', 'users.avatar')->get()
@@ -57,20 +58,27 @@ class ProjectController extends Controller
         return Inertia::render('Project/Create', [
             'workspaceId' => $workspaceId,
             'members'     => $members,
+            'businessUnits' => $workspaceId
+                ? BusinessUnit::where('workspace_id', $workspaceId)->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'color'])
+                : collect(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $workspaceId = $user->current_workspace_id ?? $user->workspaces()->first()?->id;
+        $workspaceId = $this->currentWorkspaceId($request);
 
         $validated = $request->validate([
+            'business_unit_id' => [
+                'nullable',
+                Rule::exists('business_units', 'id')->where(fn ($query) => $query->where('workspace_id', $workspaceId)),
+            ],
             'name'        => 'required|string|max:150',
             'code'        => 'nullable|string|max:10|alpha_dash',
             'description' => 'nullable|string',
             'client_name' => 'nullable|string|max:100',
-            'manager_id'  => 'nullable|exists:users,id',
+            'manager_id'  => ['nullable', $this->workspaceMemberExists($workspaceId)],
             'start_date'  => 'nullable|date',
             'end_date'    => 'nullable|date|after_or_equal:start_date',
             'priority'    => 'in:low,medium,high,urgent',
@@ -121,6 +129,7 @@ class ProjectController extends Controller
         $this->authorize('view', $project);
 
         $project->load([
+            'businessUnit:id,name,color',
             'manager:id,name,avatar',
             'members:id,name,avatar,email',
             'boards.columns.tasks.assignee:id,name,avatar',
@@ -164,6 +173,7 @@ class ProjectController extends Controller
         return Inertia::render('Project/Edit', [
             'project' => $project,
             'members' => $members,
+            'businessUnits' => BusinessUnit::where('workspace_id', $project->workspace_id)->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'color']),
         ]);
     }
 
@@ -172,11 +182,15 @@ class ProjectController extends Controller
         $this->authorize('update', $project);
 
         $validated = $request->validate([
+            'business_unit_id' => [
+                'nullable',
+                Rule::exists('business_units', 'id')->where(fn ($query) => $query->where('workspace_id', $project->workspace_id)),
+            ],
             'name'        => 'required|string|max:150',
             'code'        => 'nullable|string|max:10|alpha_dash',
             'description' => 'nullable|string',
             'client_name' => 'nullable|string|max:100',
-            'manager_id'  => 'nullable|exists:users,id',
+            'manager_id'  => ['nullable', $this->workspaceMemberExists($project->workspace_id)],
             'start_date'  => 'nullable|date',
             'end_date'    => 'nullable|date|after_or_equal:start_date',
             'status'      => 'in:draft,planning,active,on_hold,completed,cancelled,archived',

@@ -2,7 +2,7 @@
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
-import { MagnifyingGlassIcon, FolderIcon, CheckCircleIcon, BookmarkIcon, DocumentTextIcon } from '@heroicons/vue/24/outline';
+import { MagnifyingGlassIcon, FolderIcon, CheckCircleIcon, BookmarkIcon, DocumentTextIcon, BuildingOfficeIcon, UsersIcon, PhoneIcon, PresentationChartBarIcon, ClockIcon, BanknotesIcon } from '@heroicons/vue/24/outline';
 import { useDebounceFn } from '@vueuse/core';
 
 const props = defineProps<{
@@ -12,6 +12,13 @@ const props = defineProps<{
         tasks: any[];
         shortcuts: any[];
         documents: any[];
+        business_units: any[];
+        companies: any[];
+        contacts: any[];
+        leads: any[];
+        prospects: any[];
+        opportunities: any[];
+        follow_ups: any[];
     } | null;
 }>();
 
@@ -29,7 +36,14 @@ const totalCount = () =>
     (props.results?.projects.length ?? 0) +
     (props.results?.tasks.length ?? 0) +
     (props.results?.shortcuts.length ?? 0) +
-    (props.results?.documents.length ?? 0);
+    (props.results?.documents.length ?? 0) +
+    (props.results?.business_units.length ?? 0) +
+    (props.results?.companies.length ?? 0) +
+    (props.results?.contacts.length ?? 0) +
+    (props.results?.leads.length ?? 0) +
+    (props.results?.prospects.length ?? 0) +
+    (props.results?.opportunities.length ?? 0) +
+    (props.results?.follow_ups.length ?? 0);
 </script>
 
 <template>
@@ -45,7 +59,7 @@ const totalCount = () =>
                     v-model="q"
                     type="text"
                     autofocus
-                    placeholder="Cari project, task, shortcut, dokumen..."
+                    placeholder="Cari project, task, shortcut, CRM, dokumen..."
                     class="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
                 />
             </div>
@@ -112,6 +126,91 @@ const totalCount = () =>
                         <a v-for="d in results.documents" :key="d.id" :href="d.url ?? route('documents.show', d.id)" target="_blank" rel="noopener" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-800">
                             <span class="text-sm text-gray-900 dark:text-white">{{ d.name }}</span>
                         </a>
+                    </div>
+                </div>
+
+                <div v-if="results.business_units.length">
+                    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <BuildingOfficeIcon class="w-4 h-4" /> Business Units ({{ results.business_units.length }})
+                    </h2>
+                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                        <a v-for="b in results.business_units" :key="b.id" href="/business-units" class="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-800">
+                            <span class="h-3 w-3 rounded-full" :style="{ backgroundColor: b.color || '#14b8a6' }" />
+                            <span class="text-sm text-gray-900 dark:text-white">{{ b.name }}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ b.code }}</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div v-if="results.companies.length">
+                    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <FolderIcon class="w-4 h-4" /> Companies ({{ results.companies.length }})
+                    </h2>
+                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                        <div v-for="c in results.companies" :key="c.id" class="flex items-center gap-3 p-3">
+                            <span class="text-sm text-gray-900 dark:text-white">{{ c.name }}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ c.city || c.industry || c.status }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="results.contacts.length">
+                    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <UsersIcon class="w-4 h-4" /> Contacts ({{ results.contacts.length }})
+                    </h2>
+                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                        <div v-for="c in results.contacts" :key="c.id" class="flex items-center gap-3 p-3">
+                            <span class="text-sm text-gray-900 dark:text-white">{{ c.name }}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ c.company?.name || c.position || c.email }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="results.leads.length">
+                    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <PhoneIcon class="w-4 h-4" /> Leads ({{ results.leads.length }})
+                    </h2>
+                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                        <div v-for="l in results.leads" :key="l.id" class="flex items-center gap-3 p-3">
+                            <span class="text-sm text-gray-900 dark:text-white">{{ l.name }}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ l.company?.name || l.status }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="results.prospects.length">
+                    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <PresentationChartBarIcon class="w-4 h-4" /> Prospects ({{ results.prospects.length }})
+                    </h2>
+                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                        <div v-for="p in results.prospects" :key="p.id" class="flex items-center gap-3 p-3">
+                            <span class="text-sm text-gray-900 dark:text-white">{{ p.name }}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ p.company?.name || p.approach_status }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="results.opportunities.length">
+                    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <BanknotesIcon class="w-4 h-4" /> Opportunities ({{ results.opportunities.length }})
+                    </h2>
+                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                        <div v-for="o in results.opportunities" :key="o.id" class="flex items-center gap-3 p-3">
+                            <span class="text-sm text-gray-900 dark:text-white">{{ o.title }}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ o.company?.name || o.status }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="results.follow_ups.length">
+                    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <ClockIcon class="w-4 h-4" /> Follow-ups ({{ results.follow_ups.length }})
+                    </h2>
+                    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
+                        <div v-for="f in results.follow_ups" :key="f.id" class="flex items-center gap-3 p-3">
+                            <span class="text-sm text-gray-900 dark:text-white">{{ f.title }}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ f.status }}</span>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -16,6 +16,7 @@ class Project extends Model
 
     protected $fillable = [
         'workspace_id',
+        'business_unit_id',
         'manager_id',
         'name',
         'code',
@@ -46,6 +47,11 @@ class Project extends Model
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);
+    }
+
+    public function businessUnit(): BelongsTo
+    {
+        return $this->belongsTo(BusinessUnit::class);
     }
 
     public function manager(): BelongsTo

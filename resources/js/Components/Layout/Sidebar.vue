@@ -1,18 +1,27 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     HomeIcon,
     ClipboardDocumentListIcon,
+    BuildingOfficeIcon,
     FolderIcon,
     CalendarDaysIcon,
     DocumentTextIcon,
     BookmarkIcon,
     ChatBubbleBottomCenterTextIcon,
+    PresentationChartBarIcon,
     UsersIcon,
     BellIcon,
     Cog6ToothIcon,
     ChevronDoubleLeftIcon,
+    ChevronDownIcon,
+    PhoneIcon,
+    UserGroupIcon,
+    BanknotesIcon,
+    ClockIcon,
+    ChartBarIcon,
+    Squares2X2Icon,
 } from '@heroicons/vue/24/outline';
 
 const props = defineProps<{
@@ -27,11 +36,25 @@ const emit = defineEmits<{
 
 const page = usePage();
 
+const crmExpanded = ref(false);
+
+const crmSubItems = [
+    { name: 'Overview', href: route('crm.index'), icon: PresentationChartBarIcon },
+    { name: 'Perusahaan', href: route('companies.index'), icon: BuildingOfficeIcon },
+    { name: 'Leads', href: route('leads.index'), icon: PhoneIcon },
+    { name: 'Prospects', href: route('prospects.index'), icon: UserGroupIcon },
+    { name: 'Opportunities', href: route('opportunities.index'), icon: BanknotesIcon },
+    { name: 'Follow-ups', href: route('follow-ups.index'), icon: ClockIcon },
+    { name: 'Pipeline', href: route('pipelines.index'), icon: Squares2X2Icon },
+    { name: 'KPI', href: route('kpi.index'), icon: ChartBarIcon },
+];
+
 const navItems = computed(() => {
-    const items = [
+    const items: any[] = [
         { name: 'Dashboard', href: route('dashboard'), icon: HomeIcon },
         { name: 'My Tasks', href: route('my-tasks'), icon: ClipboardDocumentListIcon },
         { name: 'Projects', href: route('projects.index'), icon: FolderIcon },
+        { name: 'Business Units', href: route('business-units.index'), icon: BuildingOfficeIcon },
         { name: 'Calendar', href: route('calendar'), icon: CalendarDaysIcon },
         { name: 'Documents', href: route('documents.index'), icon: DocumentTextIcon },
         { name: 'Shortcut Manager', href: route('shortcuts.index'), icon: BookmarkIcon },
@@ -40,10 +63,17 @@ const navItems = computed(() => {
     ];
 
     if (page.props.auth?.user?.can_manage_quotes) {
-        items.splice(6, 0, { name: 'Quote Manager', href: route('quotes.index'), icon: ChatBubbleBottomCenterTextIcon });
+        items.splice(5, 0, { name: 'Quote Manager', href: route('quotes.index'), icon: ChatBubbleBottomCenterTextIcon });
     }
 
     return items;
+});
+
+const isCrmActive = computed(() => {
+    const url = page.url;
+    return url.startsWith('/crm') || url.startsWith('/companies') || url.startsWith('/leads')
+        || url.startsWith('/prospects') || url.startsWith('/opportunities')
+        || url.startsWith('/follow-ups') || url.startsWith('/kpi');
 });
 
 const isActive = (href: string) => page.url.startsWith(href.replace(window.location.origin, ''));
@@ -69,6 +99,42 @@ const isActive = (href: string) => page.url.startsWith(href.replace(window.locat
 
         <!-- Nav -->
         <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+            <Link
+                :href="route('dashboard')"
+                :class="['flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors', isActive(route('dashboard')) ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white']"
+            >
+                <HomeIcon class="w-5 h-5 flex-shrink-0" />
+                <span v-if="open" class="truncate">Dashboard</span>
+            </Link>
+
+            <!-- CRM Group -->
+            <div>
+                <button
+                    @click="crmExpanded = !crmExpanded"
+                    :class="['w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors', isCrmActive ? 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white']"
+                >
+                    <PresentationChartBarIcon class="w-5 h-5 flex-shrink-0" />
+                    <span v-if="open" class="flex-1 truncate text-left">CRM</span>
+                    <ChevronDownIcon v-if="open" :class="['w-4 h-4 transition-transform', crmExpanded ? 'rotate-180' : '']" />
+                </button>
+                <div v-if="(crmExpanded || isCrmActive) && open" class="ml-4 mt-1 space-y-0.5 border-l border-gray-200 pl-3 dark:border-gray-700">
+                    <Link
+                        v-for="sub in crmSubItems"
+                        :key="sub.name"
+                        :href="sub.href"
+                        :class="['flex items-center gap-2 px-2 py-2 rounded-lg text-xs font-medium transition-colors', isActive(sub.href) ? 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white']"
+                    >
+                        <component :is="sub.icon" class="w-4 h-4 flex-shrink-0" />
+                        <span class="truncate">{{ sub.name }}</span>
+                    </Link>
+                </div>
+                <!-- Collapsed CRM icon only -->
+                <Link v-if="!open" :href="route('crm.index')"
+                    :class="['flex items-center justify-center px-3 py-2.5 rounded-lg transition-colors', isCrmActive ? 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800']">
+                    <PresentationChartBarIcon class="w-5 h-5" />
+                </Link>
+            </div>
+
             <Link
                 v-for="item in navItems"
                 :key="item.name"
@@ -119,6 +185,28 @@ const isActive = (href: string) => page.url.startsWith(href.replace(window.locat
             </button>
         </div>
         <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+            <Link :href="route('dashboard')" @click="$emit('closeMobile')"
+                :class="['flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors', isActive(route('dashboard')) ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white']">
+                <HomeIcon class="w-5 h-5 flex-shrink-0" /><span>Dashboard</span>
+            </Link>
+
+            <!-- CRM Group Mobile -->
+            <div>
+                <button @click="crmExpanded = !crmExpanded"
+                    :class="['w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors', isCrmActive ? 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800']">
+                    <PresentationChartBarIcon class="w-5 h-5 flex-shrink-0" />
+                    <span class="flex-1 text-left">CRM</span>
+                    <ChevronDownIcon :class="['w-4 h-4 transition-transform', crmExpanded ? 'rotate-180' : '']" />
+                </button>
+                <div v-if="crmExpanded || isCrmActive" class="ml-4 mt-1 space-y-0.5 border-l border-gray-200 pl-3 dark:border-gray-700">
+                    <Link v-for="sub in crmSubItems" :key="sub.name" :href="sub.href" @click="$emit('closeMobile')"
+                        :class="['flex items-center gap-2 px-2 py-2 rounded-lg text-xs font-medium transition-colors', isActive(sub.href) ? 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800']">
+                        <component :is="sub.icon" class="w-4 h-4 flex-shrink-0" />
+                        <span>{{ sub.name }}</span>
+                    </Link>
+                </div>
+            </div>
+
             <Link
                 v-for="item in navItems"
                 :key="item.name"

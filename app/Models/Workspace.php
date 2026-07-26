@@ -72,6 +72,11 @@ class Workspace extends Model
         return $this->hasMany(Label::class);
     }
 
+    public function businessUnits(): HasMany
+    {
+        return $this->hasMany(BusinessUnit::class);
+    }
+
     public function getLogoUrlAttribute(): ?string
     {
         return $this->logo ? asset('storage/' . $this->logo) : null;

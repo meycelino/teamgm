@@ -4,10 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\Board;
 use App\Models\BoardColumn;
+use App\Models\BusinessUnit;
+use App\Models\Company;
 use App\Models\CalendarEvent;
+use App\Models\Contact;
 use App\Models\Document;
+use App\Models\FollowUp;
+use App\Models\Lead;
+use App\Models\Opportunity;
+use App\Models\Pipeline;
+use App\Models\PipelineStage;
 use App\Models\Project;
 use App\Models\ProjectMember;
+use App\Models\Prospect;
 use App\Models\Shortcut;
 use App\Models\Task;
 use App\Models\TaskAttachment;
@@ -18,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -130,6 +140,257 @@ class ManagementPagesTest extends TestCase
         $this->get(route('workspaces.edit', $data['workspace']))->assertOk();
     }
 
+    public function test_crm_dashboard_and_business_unit_management_work(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        BusinessUnit::create([
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'Gunung Media',
+            'slug' => 'gunung-media',
+            'code' => 'GM',
+            'description' => 'Unit bisnis utama',
+            'color' => '#0f766e',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs($data['user']);
+
+        $this->get(route('crm.index'))
+            ->assertOk();
+
+        $this->post(route('business-units.store'), [
+            'name' => 'GMComp',
+            'code' => 'GMC',
+            'description' => 'Unit bisnis GMComp',
+            'color' => '#2563eb',
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $unit = BusinessUnit::where('workspace_id', $data['workspace']->id)
+            ->where('name', 'GMComp')
+            ->firstOrFail();
+
+        $this->patch(route('business-units.update', $unit), [
+            'name' => 'GMComp Updated',
+            'code' => 'GMC',
+            'description' => 'Updated unit',
+            'color' => '#1d4ed8',
+            'is_active' => false,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('business_units', [
+            'id' => $unit->id,
+            'name' => 'GMComp Updated',
+            'is_active' => false,
+        ]);
+
+        $this->delete(route('business-units.destroy', $unit))
+            ->assertRedirect();
+
+        $this->assertSoftDeleted('business_units', ['id' => $unit->id]);
+    }
+
+    public function test_business_unit_store_normalizes_blank_code_to_null(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        $this->actingAs($data['user']);
+
+        $this->post(route('business-units.store'), [
+            'name' => 'Gunung Media',
+            'code' => '',
+            'description' => 'Unit pertama',
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $this->post(route('business-units.store'), [
+            'name' => 'GMComp',
+            'code' => '',
+            'description' => 'Unit kedua',
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('business_units', [
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'Gunung Media',
+            'code' => null,
+        ]);
+
+        $this->assertDatabaseHas('business_units', [
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'GMComp',
+            'code' => null,
+        ]);
+    }
+
+    public function test_business_unit_create_handles_deleted_names_and_duplicate_codes_cleanly(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        $this->actingAs($data['user']);
+
+        $this->post(route('business-units.store'), [
+            'name' => 'Gunung Media',
+            'code' => 'GM',
+            'description' => 'Unit awal',
+            'color' => '#0f766e',
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $unit = BusinessUnit::where('workspace_id', $data['workspace']->id)
+            ->where('code', 'GM')
+            ->firstOrFail();
+
+        $this->delete(route('business-units.destroy', $unit))->assertRedirect();
+
+        $this->post(route('business-units.store'), [
+            'name' => 'Gunung Media',
+            'code' => 'GM2',
+            'description' => 'Nama sama setelah data lama dihapus',
+            'color' => '#2563eb',
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('business_units', [
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'Gunung Media',
+            'code' => 'GM2',
+            'slug' => 'gunung-media-1',
+            'deleted_at' => null,
+        ]);
+
+        $this->post(route('business-units.store'), [
+            'name' => 'Another Unit',
+            'code' => 'GM',
+            'description' => 'Kode yang pernah dipakai soft-deleted tetap diblokir oleh index unik database.',
+            'color' => '#14b8a6',
+            'is_active' => true,
+        ])->assertSessionHasErrors('code');
+    }
+
+    public function test_global_search_returns_crm_entities_without_errors(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        $unit = BusinessUnit::create([
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'Gunung Media',
+            'slug' => 'gunung-media',
+            'code' => 'GM',
+            'description' => 'Unit bisnis utama',
+            'color' => '#0f766e',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $company = Company::create([
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'Gunung Media Tech',
+            'type' => 'company',
+            'segment' => 'Education',
+            'industry' => 'Technology',
+            'status' => 'active',
+            'city' => 'Pontianak',
+        ]);
+
+        $contact = Contact::create([
+            'workspace_id' => $data['workspace']->id,
+            'company_id' => $company->id,
+            'name' => 'Gunung Contact',
+            'position' => 'Manager',
+            'whatsapp' => '081234567890',
+            'email' => 'contact@example.com',
+            'status' => 'active',
+        ]);
+
+        $lead = Lead::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'name' => 'Gunung Lead',
+            'whatsapp' => '081234567891',
+            'email' => 'lead@example.com',
+            'need_type' => 'system',
+            'status' => 'baru',
+            'temperature' => 'hot',
+            'lead_score' => 80,
+        ]);
+
+        $prospect = Prospect::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'name' => 'Gunung Prospect',
+            'contact_name' => 'Gunung PIC',
+            'city' => 'Pontianak',
+            'approach_status' => 'belum_diteliti',
+        ]);
+
+        $pipeline = Pipeline::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'name' => 'Gunung Pipeline',
+            'is_default' => true,
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $stage = PipelineStage::create([
+            'pipeline_id' => $pipeline->id,
+            'name' => 'Discovery',
+            'slug' => 'discovery',
+            'color' => '#6366f1',
+            'probability' => 40,
+            'sort_order' => 0,
+            'is_active' => true,
+        ]);
+
+        $opportunity = Opportunity::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'lead_id' => $lead->id,
+            'prospect_id' => $prospect->id,
+            'pipeline_id' => $pipeline->id,
+            'pipeline_stage_id' => $stage->id,
+            'title' => 'Gunung Opportunity',
+            'service_name' => 'Website Development',
+            'status' => 'open',
+            'probability' => 60,
+        ]);
+
+        FollowUp::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'company_id' => $company->id,
+            'lead_id' => $lead->id,
+            'opportunity_id' => $opportunity->id,
+            'pic_id' => $data['user']->id,
+            'title' => 'Gunung Follow Up',
+            'due_date' => now()->addDay(),
+            'status' => 'scheduled',
+        ]);
+
+        $this->actingAs($data['user'])
+            ->get(route('search', ['q' => 'Gun']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Search')
+                ->where('results.business_units', fn ($items) => collect($items)->count() === 1)
+                ->where('results.companies', fn ($items) => collect($items)->count() === 1)
+                ->where('results.contacts', fn ($items) => collect($items)->count() === 1)
+                ->where('results.leads', fn ($items) => collect($items)->count() === 1)
+                ->where('results.prospects', fn ($items) => collect($items)->count() === 1)
+                ->where('results.opportunities', fn ($items) => collect($items)->count() === 1)
+                ->where('results.follow_ups', fn ($items) => collect($items)->count() === 1)
+            );
+    }
+
     public function test_shortcut_can_be_created_updated_and_deleted(): void
     {
         $data = $this->createWorkspaceSetup();
@@ -230,6 +491,311 @@ class ManagementPagesTest extends TestCase
 
         $this->delete(route('tasks.destroy', $task))->assertRedirect(route('projects.show', $data['project']));
         $this->assertSoftDeleted('tasks', ['id' => $task->id]);
+    }
+
+    public function test_project_cannot_be_assigned_to_business_unit_from_another_workspace(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        $otherUser = User::factory()->create();
+        $otherWorkspace = Workspace::create([
+            'owner_id' => $otherUser->id,
+            'name' => 'Other Workspace',
+            'slug' => 'other-workspace',
+        ]);
+
+        WorkspaceMember::create([
+            'workspace_id' => $otherWorkspace->id,
+            'user_id' => $otherUser->id,
+            'role' => 'owner',
+            'joined_at' => now(),
+        ]);
+
+        $foreignUnit = BusinessUnit::create([
+            'workspace_id' => $otherWorkspace->id,
+            'name' => 'Foreign Unit',
+            'slug' => 'foreign-unit',
+            'code' => 'FOR',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs($data['user']);
+
+        $this->patch(route('projects.update', $data['project']), [
+            'business_unit_id' => $foreignUnit->id,
+            'name' => 'Updated Project',
+            'code' => 'UPD',
+            'description' => 'Updated project',
+            'client_name' => 'Client',
+            'manager_id' => $data['user']->id,
+            'status' => 'active',
+            'priority' => 'high',
+            'progress' => 25,
+        ])->assertSessionHasErrors('business_unit_id');
+
+        $this->assertDatabaseMissing('projects', [
+            'id' => $data['project']->id,
+            'business_unit_id' => $foreignUnit->id,
+        ]);
+    }
+
+    public function test_crm_forms_reject_relations_from_another_workspace(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        $otherUser = User::factory()->create();
+        $otherWorkspace = Workspace::create([
+            'owner_id' => $otherUser->id,
+            'name' => 'Other Workspace',
+            'slug' => 'other-workspace',
+        ]);
+
+        WorkspaceMember::create([
+            'workspace_id' => $otherWorkspace->id,
+            'user_id' => $otherUser->id,
+            'role' => 'owner',
+            'joined_at' => now(),
+        ]);
+
+        $foreignUnit = BusinessUnit::create([
+            'workspace_id' => $otherWorkspace->id,
+            'name' => 'Foreign Unit',
+            'slug' => 'foreign-unit',
+            'code' => 'FOR',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $foreignCompany = Company::create([
+            'workspace_id' => $otherWorkspace->id,
+            'name' => 'Foreign Company',
+            'status' => 'active',
+        ]);
+
+        $foreignContact = Contact::create([
+            'workspace_id' => $otherWorkspace->id,
+            'company_id' => $foreignCompany->id,
+            'name' => 'Foreign Contact',
+            'status' => 'active',
+        ]);
+
+        $foreignSource = \App\Models\LeadSource::create([
+            'workspace_id' => $otherWorkspace->id,
+            'name' => 'Foreign Source',
+            'is_active' => true,
+        ]);
+
+        $foreignPipeline = Pipeline::create([
+            'workspace_id' => $otherWorkspace->id,
+            'business_unit_id' => $foreignUnit->id,
+            'name' => 'Foreign Pipeline',
+            'is_default' => true,
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $foreignStage = PipelineStage::create([
+            'pipeline_id' => $foreignPipeline->id,
+            'name' => 'Foreign Stage',
+            'slug' => 'foreign-stage',
+            'probability' => 50,
+            'sort_order' => 0,
+            'is_active' => true,
+        ]);
+
+        $foreignLead = Lead::create([
+            'workspace_id' => $otherWorkspace->id,
+            'business_unit_id' => $foreignUnit->id,
+            'name' => 'Foreign Lead',
+            'status' => 'new',
+        ]);
+
+        $foreignOpportunity = Opportunity::create([
+            'workspace_id' => $otherWorkspace->id,
+            'business_unit_id' => $foreignUnit->id,
+            'pipeline_id' => $foreignPipeline->id,
+            'pipeline_stage_id' => $foreignStage->id,
+            'title' => 'Foreign Opportunity',
+            'status' => 'open',
+        ]);
+
+        $this->actingAs($data['user']);
+
+        $this->post(route('companies.store'), [
+            'name' => 'Test Company',
+            'internal_pic_id' => $otherUser->id,
+            'business_unit_ids' => [$foreignUnit->id],
+        ])->assertSessionHasErrors(['internal_pic_id', 'business_unit_ids.0']);
+
+        $this->post(route('pipelines.store'), [
+            'business_unit_id' => $foreignUnit->id,
+            'name' => 'Test Pipeline',
+        ])->assertSessionHasErrors('business_unit_id');
+
+        $this->post(route('leads.store'), [
+            'business_unit_id' => $foreignUnit->id,
+            'name' => 'Lead',
+            'company_id' => $foreignCompany->id,
+            'contact_id' => $foreignContact->id,
+            'lead_source_id' => $foreignSource->id,
+            'pic_id' => $otherUser->id,
+        ])->assertSessionHasErrors(['business_unit_id', 'company_id', 'contact_id', 'lead_source_id', 'pic_id']);
+
+        $this->post(route('prospects.store'), [
+            'business_unit_id' => $foreignUnit->id,
+            'name' => 'Prospect',
+            'company_id' => $foreignCompany->id,
+            'contact_id' => $foreignContact->id,
+            'lead_source_id' => $foreignSource->id,
+            'pic_id' => $otherUser->id,
+        ])->assertSessionHasErrors(['business_unit_id', 'company_id', 'contact_id', 'lead_source_id', 'pic_id']);
+
+        $this->post(route('opportunities.store'), [
+            'business_unit_id' => $foreignUnit->id,
+            'pipeline_id' => $foreignPipeline->id,
+            'pipeline_stage_id' => $foreignStage->id,
+            'title' => 'Opportunity',
+            'company_id' => $foreignCompany->id,
+            'contact_id' => $foreignContact->id,
+            'pic_id' => $otherUser->id,
+            'lead_source_id' => $foreignSource->id,
+        ])->assertSessionHasErrors(['business_unit_id', 'pipeline_id', 'pipeline_stage_id', 'company_id', 'contact_id', 'pic_id', 'lead_source_id']);
+
+        $this->post(route('follow-ups.store'), [
+            'title' => 'Follow up',
+            'due_date' => now()->addDay()->toDateTimeString(),
+            'business_unit_id' => $foreignUnit->id,
+            'company_id' => $foreignCompany->id,
+            'lead_id' => $foreignLead->id,
+            'opportunity_id' => $foreignOpportunity->id,
+            'pic_id' => $otherUser->id,
+        ])->assertSessionHasErrors(['business_unit_id', 'company_id', 'lead_id', 'opportunity_id', 'pic_id']);
+
+        $this->patch(route('projects.update', $data['project']), [
+            'name' => 'Updated Project',
+            'code' => 'UPD',
+            'description' => 'Updated project',
+            'client_name' => 'Client',
+            'manager_id' => $otherUser->id,
+            'status' => 'active',
+            'priority' => 'high',
+            'progress' => 25,
+        ])->assertSessionHasErrors('manager_id');
+    }
+
+    public function test_crm_conversion_and_stage_move_reject_foreign_pipeline_relations(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        $unit = BusinessUnit::create([
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'Main Unit',
+            'slug' => 'main-unit',
+            'code' => 'MAIN',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $lead = Lead::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'name' => 'Main Lead',
+            'status' => 'new',
+        ]);
+
+        $prospect = Prospect::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'name' => 'Main Prospect',
+            'approach_status' => 'new',
+        ]);
+
+        $mainPipeline = Pipeline::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'name' => 'Main Pipeline',
+            'is_default' => true,
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $mainStage = PipelineStage::create([
+            'pipeline_id' => $mainPipeline->id,
+            'name' => 'Main Stage',
+            'slug' => 'main-stage',
+            'probability' => 50,
+            'sort_order' => 0,
+            'is_active' => true,
+        ]);
+
+        $opportunity = Opportunity::create([
+            'workspace_id' => $data['workspace']->id,
+            'business_unit_id' => $unit->id,
+            'pipeline_id' => $mainPipeline->id,
+            'pipeline_stage_id' => $mainStage->id,
+            'title' => 'Main Opportunity',
+            'status' => 'open',
+        ]);
+
+        $otherUser = User::factory()->create();
+        $otherWorkspace = Workspace::create([
+            'owner_id' => $otherUser->id,
+            'name' => 'Foreign Workspace',
+            'slug' => 'foreign-workspace',
+        ]);
+
+        WorkspaceMember::create([
+            'workspace_id' => $otherWorkspace->id,
+            'user_id' => $otherUser->id,
+            'role' => 'owner',
+            'joined_at' => now(),
+        ]);
+
+        $foreignUnit = BusinessUnit::create([
+            'workspace_id' => $otherWorkspace->id,
+            'name' => 'Foreign Unit',
+            'slug' => 'foreign-unit-2',
+            'code' => 'FOR2',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $foreignPipeline = Pipeline::create([
+            'workspace_id' => $otherWorkspace->id,
+            'business_unit_id' => $foreignUnit->id,
+            'name' => 'Foreign Pipeline',
+            'is_default' => true,
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $foreignStage = PipelineStage::create([
+            'pipeline_id' => $foreignPipeline->id,
+            'name' => 'Foreign Stage',
+            'slug' => 'foreign-stage-2',
+            'probability' => 75,
+            'sort_order' => 0,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($data['user']);
+
+        $this->post(route('leads.convert', $lead), [
+            'pipeline_id' => $foreignPipeline->id,
+            'pipeline_stage_id' => $foreignStage->id,
+            'title' => 'Converted Lead',
+        ])->assertSessionHasErrors(['pipeline_id', 'pipeline_stage_id']);
+
+        $this->post(route('prospects.convert', $prospect), [
+            'pipeline_id' => $foreignPipeline->id,
+            'pipeline_stage_id' => $foreignStage->id,
+            'title' => 'Converted Prospect',
+        ])->assertSessionHasErrors(['pipeline_id', 'pipeline_stage_id']);
+
+        $this->post(route('opportunities.move-stage', $opportunity), [
+            'pipeline_stage_id' => $foreignStage->id,
+        ])->assertSessionHasErrors('pipeline_stage_id');
     }
 
     public function test_project_update_normalizes_null_progress_to_zero(): void
@@ -606,5 +1172,327 @@ class ManagementPagesTest extends TestCase
         $this->delete(route('calendar-events.destroy', $event))->assertRedirect();
 
         $this->assertSoftDeleted('calendar_events', ['id' => $event->id]);
+    }
+
+    public function test_crm_menu_pages_and_crud_endpoints_work(): void
+    {
+        $data = $this->createWorkspaceSetup();
+
+        $unit = BusinessUnit::create([
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'CRM Unit',
+            'slug' => 'crm-unit',
+            'code' => 'CRM',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $leadSource = \App\Models\LeadSource::create([
+            'workspace_id' => $data['workspace']->id,
+            'name' => 'Website',
+            'channel' => 'Website',
+            'is_active' => true,
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs($data['user']);
+
+        foreach ([
+            route('crm.index'),
+            route('business-units.index'),
+            route('companies.index'),
+            route('leads.index'),
+            route('prospects.index'),
+            route('opportunities.index'),
+            route('follow-ups.index'),
+            route('pipelines.index'),
+            route('kpi.index'),
+            route('customers.index'),
+            route('content.index'),
+            route('campaigns.index'),
+            route('reports.index'),
+        ] as $url) {
+            $response = $this->get($url);
+
+            $this->assertTrue(
+                in_array($response->getStatusCode(), [200, 302], true),
+                "Expected {$url} to return 200 or 302, got {$response->getStatusCode()}."
+            );
+        }
+
+        $this->post(route('companies.store'), [
+            'name' => 'Acme Corp',
+            'type' => 'company',
+            'segment' => 'SMB',
+            'industry' => 'Technology',
+            'status' => 'active',
+            'city' => 'Pontianak',
+            'website' => 'https://example.com',
+            'internal_pic_id' => $data['user']->id,
+            'business_unit_ids' => [$unit->id],
+        ])->assertRedirect();
+
+        $company = Company::where('name', 'Acme Corp')->firstOrFail();
+
+        $this->get(route('companies.show', $company))->assertOk();
+
+        $this->put(route('companies.update', $company), [
+            'name' => 'Acme Updated',
+            'type' => 'company',
+            'segment' => 'Enterprise',
+            'industry' => 'Technology',
+            'status' => 'active',
+            'city' => 'Jakarta',
+            'internal_pic_id' => $data['user']->id,
+            'business_unit_ids' => [$unit->id],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('companies', [
+            'id' => $company->id,
+            'name' => 'Acme Updated',
+            'city' => 'Jakarta',
+        ]);
+
+        $this->post(route('contacts.store', $company), [
+            'name' => 'Budi Contact',
+            'position' => 'Owner',
+            'whatsapp' => '081234567890',
+            'email' => 'budi@example.com',
+            'status' => 'active',
+            'consent_to_contact' => true,
+        ])->assertRedirect();
+
+        $contact = Contact::where('company_id', $company->id)->firstOrFail();
+
+        $this->put(route('contacts.update', [$company, $contact]), [
+            'name' => 'Budi Updated',
+            'position' => 'Director',
+            'whatsapp' => '081234567891',
+            'email' => 'budi.updated@example.com',
+            'status' => 'active',
+            'consent_to_contact' => true,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('contacts', [
+            'id' => $contact->id,
+            'name' => 'Budi Updated',
+        ]);
+
+        $this->post(route('pipelines.store'), [
+            'business_unit_id' => $unit->id,
+            'name' => 'Sales Pipeline',
+            'description' => 'Pipeline test',
+            'is_default' => true,
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $pipeline = Pipeline::where('name', 'Sales Pipeline')->firstOrFail();
+
+        $this->put(route('pipelines.update', $pipeline), [
+            'business_unit_id' => $unit->id,
+            'name' => 'Sales Pipeline Updated',
+            'description' => 'Pipeline updated',
+            'is_default' => true,
+            'is_active' => true,
+        ])->assertRedirect();
+
+        $this->post(route('pipelines.stages.store', $pipeline), [
+            'name' => 'Discovery',
+            'color' => '#14b8a6',
+            'probability' => 30,
+            'is_won' => false,
+            'is_lost' => false,
+        ])->assertRedirect();
+
+        $stage = PipelineStage::where('pipeline_id', $pipeline->id)->where('name', 'Discovery')->firstOrFail();
+
+        $this->put(route('pipelines.stages.update', [$pipeline, $stage]), [
+            'name' => 'Proposal',
+            'color' => '#2563eb',
+            'probability' => 60,
+            'is_active' => true,
+            'is_won' => false,
+            'is_lost' => false,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('pipeline_stages', [
+            'id' => $stage->id,
+            'name' => 'Proposal',
+            'probability' => 60,
+        ]);
+
+        $this->post(route('leads.store'), [
+            'business_unit_id' => $unit->id,
+            'name' => 'Lead Test',
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'lead_source_id' => $leadSource->id,
+            'pic_id' => $data['user']->id,
+            'whatsapp' => '081234567892',
+            'email' => 'lead@example.com',
+            'need_type' => 'Website',
+            'estimated_budget' => 1000000,
+            'temperature' => 'warm',
+        ])->assertRedirect();
+
+        $lead = Lead::where('name', 'Lead Test')->firstOrFail();
+
+        $this->put(route('leads.update', $lead), [
+            'business_unit_id' => $unit->id,
+            'name' => 'Lead Updated',
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'lead_source_id' => $leadSource->id,
+            'pic_id' => $data['user']->id,
+            'whatsapp' => '081234567893',
+            'email' => 'lead.updated@example.com',
+            'need_type' => 'System',
+            'estimated_budget' => 1500000,
+            'temperature' => 'hot',
+            'status' => 'qualified',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'name' => 'Lead Updated',
+            'status' => 'qualified',
+        ]);
+
+        $this->post(route('prospects.store'), [
+            'business_unit_id' => $unit->id,
+            'name' => 'Prospect Test',
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'lead_source_id' => $leadSource->id,
+            'pic_id' => $data['user']->id,
+            'city' => 'Pontianak',
+            'approach_status' => 'new',
+        ])->assertRedirect();
+
+        $prospect = Prospect::where('name', 'Prospect Test')->firstOrFail();
+
+        $this->put(route('prospects.update', $prospect), [
+            'business_unit_id' => $unit->id,
+            'name' => 'Prospect Updated',
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'lead_source_id' => $leadSource->id,
+            'pic_id' => $data['user']->id,
+            'city' => 'Jakarta',
+            'approach_status' => 'interested',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('prospects', [
+            'id' => $prospect->id,
+            'name' => 'Prospect Updated',
+            'approach_status' => 'interested',
+        ]);
+
+        $this->post(route('opportunities.store'), [
+            'business_unit_id' => $unit->id,
+            'pipeline_id' => $pipeline->id,
+            'pipeline_stage_id' => $stage->id,
+            'title' => 'Opportunity Test',
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'pic_id' => $data['user']->id,
+            'lead_source_id' => $leadSource->id,
+            'service_name' => 'Website',
+            'estimated_value' => 2500000,
+            'probability' => 60,
+        ])->assertRedirect();
+
+        $opportunity = Opportunity::where('title', 'Opportunity Test')->firstOrFail();
+
+        $this->put(route('opportunities.update', $opportunity), [
+            'business_unit_id' => $unit->id,
+            'pipeline_id' => $pipeline->id,
+            'pipeline_stage_id' => $stage->id,
+            'title' => 'Opportunity Updated',
+            'company_id' => $company->id,
+            'contact_id' => $contact->id,
+            'pic_id' => $data['user']->id,
+            'lead_source_id' => $leadSource->id,
+            'service_name' => 'System',
+            'estimated_value' => 3000000,
+            'probability' => 70,
+            'status' => 'open',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('opportunities', [
+            'id' => $opportunity->id,
+            'title' => 'Opportunity Updated',
+        ]);
+
+        $this->post(route('opportunities.move-stage', $opportunity), [
+            'pipeline_stage_id' => $stage->id,
+        ])->assertOk();
+
+        $this->post(route('leads.convert', $lead), [
+            'pipeline_id' => $pipeline->id,
+            'pipeline_stage_id' => $stage->id,
+            'title' => 'Converted Lead Opportunity',
+        ])->assertRedirect(route('opportunities.index'));
+
+        $this->post(route('prospects.convert', $prospect), [
+            'pipeline_id' => $pipeline->id,
+            'pipeline_stage_id' => $stage->id,
+            'title' => 'Converted Prospect Opportunity',
+        ])->assertRedirect(route('opportunities.index'));
+
+        $this->post(route('follow-ups.store'), [
+            'title' => 'Follow Up Test',
+            'due_date' => now()->addDay()->toDateTimeString(),
+            'business_unit_id' => $unit->id,
+            'company_id' => $company->id,
+            'lead_id' => $lead->id,
+            'opportunity_id' => $opportunity->id,
+            'pic_id' => $data['user']->id,
+            'priority' => 'medium',
+            'channel' => 'whatsapp',
+        ])->assertRedirect();
+
+        $followUp = FollowUp::where('title', 'Follow Up Test')->firstOrFail();
+
+        $this->put(route('follow-ups.update', $followUp), [
+            'title' => 'Follow Up Updated',
+            'due_date' => now()->addDays(2)->toDateTimeString(),
+            'business_unit_id' => $unit->id,
+            'company_id' => $company->id,
+            'lead_id' => $lead->id,
+            'opportunity_id' => $opportunity->id,
+            'pic_id' => $data['user']->id,
+            'priority' => 'high',
+            'channel' => 'phone',
+            'status' => 'scheduled',
+        ])->assertRedirect();
+
+        $this->post(route('follow-ups.complete', $followUp), [
+            'completion_note' => 'Sudah dihubungi',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('follow_ups', [
+            'id' => $followUp->id,
+            'title' => 'Follow Up Updated',
+            'status' => 'done',
+        ]);
+
+        $this->delete(route('follow-ups.destroy', $followUp))->assertRedirect();
+        $this->delete(route('opportunities.destroy', $opportunity))->assertRedirect();
+        $this->delete(route('prospects.destroy', $prospect))->assertRedirect();
+        $this->delete(route('leads.destroy', $lead))->assertRedirect();
+        $this->delete(route('pipelines.stages.destroy', [$pipeline, $stage]))->assertRedirect();
+        $this->delete(route('pipelines.destroy', $pipeline))->assertRedirect();
+        $this->delete(route('contacts.destroy', [$company, $contact]))->assertRedirect();
+        $this->delete(route('companies.destroy', $company))->assertRedirect();
+
+        $this->assertSoftDeleted('follow_ups', ['id' => $followUp->id]);
+        $this->assertSoftDeleted('opportunities', ['id' => $opportunity->id]);
+        $this->assertSoftDeleted('prospects', ['id' => $prospect->id]);
+        $this->assertSoftDeleted('leads', ['id' => $lead->id]);
+        $this->assertSoftDeleted('pipeline_stages', ['id' => $stage->id]);
+        $this->assertSoftDeleted('pipelines', ['id' => $pipeline->id]);
+        $this->assertSoftDeleted('contacts', ['id' => $contact->id]);
+        $this->assertSoftDeleted('companies', ['id' => $company->id]);
     }
 }

@@ -1,6 +1,16 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\BusinessUnitController;
+use App\Http\Controllers\CrmController;
+use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\ContactController;
+use App\Http\Controllers\LeadController;
+use App\Http\Controllers\ProspectController;
+use App\Http\Controllers\OpportunityController;
+use App\Http\Controllers\FollowUpController;
+use App\Http\Controllers\PipelineController;
+use App\Http\Controllers\KpiController;
 use App\Http\Controllers\WorkspaceController;
 use App\Http\Controllers\WorkspaceMemberController;
 use App\Http\Controllers\ProjectController;
@@ -31,6 +41,73 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/crm', [CrmController::class, 'index'])->name('crm.index');
+    Route::get('/business-units', [BusinessUnitController::class, 'index'])->name('business-units.index');
+    Route::post('/business-units', [BusinessUnitController::class, 'store'])->name('business-units.store');
+    Route::put('/business-units/{businessUnit}', [BusinessUnitController::class, 'update'])->name('business-units.update');
+    Route::patch('/business-units/{businessUnit}', [BusinessUnitController::class, 'update']);
+    Route::delete('/business-units/{businessUnit}', [BusinessUnitController::class, 'destroy'])->name('business-units.destroy');
+    // CRM – Companies & Contacts
+    Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+    Route::get('/companies/{company}', [CompanyController::class, 'show'])->name('companies.show');
+    Route::post('/companies', [CompanyController::class, 'store'])->name('companies.store');
+    Route::put('/companies/{company}', [CompanyController::class, 'update'])->name('companies.update');
+    Route::patch('/companies/{company}', [CompanyController::class, 'update']);
+    Route::delete('/companies/{company}', [CompanyController::class, 'destroy'])->name('companies.destroy');
+
+    Route::post('/companies/{company}/contacts', [ContactController::class, 'store'])->name('contacts.store');
+    Route::put('/companies/{company}/contacts/{contact}', [ContactController::class, 'update'])->name('contacts.update');
+    Route::delete('/companies/{company}/contacts/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
+
+    // CRM – Leads
+    Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
+    Route::post('/leads', [LeadController::class, 'store'])->name('leads.store');
+    Route::put('/leads/{lead}', [LeadController::class, 'update'])->name('leads.update');
+    Route::patch('/leads/{lead}', [LeadController::class, 'update']);
+    Route::delete('/leads/{lead}', [LeadController::class, 'destroy'])->name('leads.destroy');
+    Route::post('/leads/{lead}/convert', [LeadController::class, 'convert'])->name('leads.convert');
+
+    // CRM – Prospects
+    Route::get('/prospects', [ProspectController::class, 'index'])->name('prospects.index');
+    Route::post('/prospects', [ProspectController::class, 'store'])->name('prospects.store');
+    Route::put('/prospects/{prospect}', [ProspectController::class, 'update'])->name('prospects.update');
+    Route::patch('/prospects/{prospect}', [ProspectController::class, 'update']);
+    Route::delete('/prospects/{prospect}', [ProspectController::class, 'destroy'])->name('prospects.destroy');
+    Route::post('/prospects/{prospect}/convert', [ProspectController::class, 'convert'])->name('prospects.convert');
+
+    // CRM – Opportunities
+    Route::get('/opportunities', [OpportunityController::class, 'index'])->name('opportunities.index');
+    Route::post('/opportunities', [OpportunityController::class, 'store'])->name('opportunities.store');
+    Route::put('/opportunities/{opportunity}', [OpportunityController::class, 'update'])->name('opportunities.update');
+    Route::patch('/opportunities/{opportunity}', [OpportunityController::class, 'update']);
+    Route::delete('/opportunities/{opportunity}', [OpportunityController::class, 'destroy'])->name('opportunities.destroy');
+    Route::post('/opportunities/{opportunity}/move-stage', [OpportunityController::class, 'moveStage'])->name('opportunities.move-stage');
+
+    // CRM – Follow-ups
+    Route::get('/follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
+    Route::post('/follow-ups', [FollowUpController::class, 'store'])->name('follow-ups.store');
+    Route::put('/follow-ups/{followUp}', [FollowUpController::class, 'update'])->name('follow-ups.update');
+    Route::patch('/follow-ups/{followUp}', [FollowUpController::class, 'update']);
+    Route::delete('/follow-ups/{followUp}', [FollowUpController::class, 'destroy'])->name('follow-ups.destroy');
+    Route::post('/follow-ups/{followUp}/complete', [FollowUpController::class, 'complete'])->name('follow-ups.complete');
+
+    // CRM – Pipeline
+    Route::get('/crm/pipeline', [PipelineController::class, 'index'])->name('pipelines.index');
+    Route::post('/crm/pipeline', [PipelineController::class, 'store'])->name('pipelines.store');
+    Route::put('/crm/pipeline/{pipeline}', [PipelineController::class, 'update'])->name('pipelines.update');
+    Route::delete('/crm/pipeline/{pipeline}', [PipelineController::class, 'destroy'])->name('pipelines.destroy');
+    Route::post('/crm/pipeline/{pipeline}/stages', [PipelineController::class, 'storeStage'])->name('pipelines.stages.store');
+    Route::put('/crm/pipeline/{pipeline}/stages/{stage}', [PipelineController::class, 'updateStage'])->name('pipelines.stages.update');
+    Route::delete('/crm/pipeline/{pipeline}/stages/{stage}', [PipelineController::class, 'destroyStage'])->name('pipelines.stages.destroy');
+
+    // CRM – KPI
+    Route::get('/kpi', [KpiController::class, 'index'])->name('kpi.index');
+
+    // CRM – Redirects for placeholder sections
+    Route::redirect('/customers', '/companies')->name('customers.index');
+    Route::redirect('/content', '/crm?section=content')->name('content.index');
+    Route::redirect('/campaigns', '/crm?section=campaigns')->name('campaigns.index');
+    Route::redirect('/reports', '/kpi')->name('reports.index');
 
     // My Tasks
     Route::get('/my-tasks', [TaskController::class, 'index'])->name('my-tasks');

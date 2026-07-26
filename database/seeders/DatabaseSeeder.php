@@ -4,6 +4,10 @@ namespace Database\Seeders;
 
 use App\Models\Board;
 use App\Models\BoardColumn;
+use App\Models\BusinessUnit;
+use App\Models\LeadSource;
+use App\Models\Pipeline;
+use App\Models\PipelineStage;
 use App\Models\Document;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -46,6 +50,22 @@ class DatabaseSeeder extends Seeder
             'board.delete',
             'shortcut.manage',
             'shortcut.manage-global',
+            'business-unit.manage',
+            'crm.manage',
+            'company.manage',
+            'contact.manage',
+            'lead.manage',
+            'prospect.manage',
+            'pipeline.manage',
+            'opportunity.manage',
+            'follow-up.manage',
+            'activity.view',
+            'activity.manage',
+            'campaign.manage',
+            'content.manage',
+            'kpi.manage',
+            'report.view',
+            'cross-sell.manage',
             'quote.manage',
         ];
 
@@ -79,6 +99,104 @@ class DatabaseSeeder extends Seeder
         }
 
         $user->update(['current_workspace_id' => $workspace->id]);
+
+        $gunungMedia = BusinessUnit::firstOrCreate(
+            ['workspace_id' => $workspace->id, 'slug' => 'gunung-media'],
+            [
+                'name' => 'Gunung Media',
+                'code' => 'GM',
+                'description' => 'Unit bisnis untuk sistem informasi, website, digital workflow, dan layanan transformasi digital.',
+                'color' => '#0f766e',
+                'is_active' => true,
+                'sort_order' => 0,
+            ]
+        );
+
+        $gmComp = BusinessUnit::firstOrCreate(
+            ['workspace_id' => $workspace->id, 'slug' => 'gmcomp'],
+            [
+                'name' => 'GMComp',
+                'code' => 'GMC',
+                'description' => 'Unit bisnis untuk penjualan komputer, servis, instalasi, dan after-sales.',
+                'color' => '#2563eb',
+                'is_active' => true,
+                'sort_order' => 1,
+            ]
+        );
+
+        $leadSources = [
+            'Website',
+            'WhatsApp',
+            'Instagram',
+            'Facebook',
+            'TikTok',
+            'Referral',
+            'Marketplace',
+            'Event',
+            'Pelatihan',
+            'Pelanggan lama',
+            'Outbound prospecting',
+            'Kunjungan langsung',
+            'Lainnya',
+        ];
+
+        foreach ($leadSources as $index => $source) {
+            LeadSource::firstOrCreate(
+                ['workspace_id' => $workspace->id, 'name' => $source],
+                [
+                    'channel' => $source,
+                    'is_active' => true,
+                    'sort_order' => $index,
+                ]
+            );
+        }
+
+        $gunungPipeline = Pipeline::firstOrCreate(
+            ['workspace_id' => $workspace->id, 'business_unit_id' => $gunungMedia->id, 'name' => 'Gunung Media Sales Pipeline'],
+            [
+                'description' => 'Pipeline awal untuk Gunung Media.',
+                'is_default' => true,
+                'is_active' => true,
+                'sort_order' => 0,
+            ]
+        );
+
+        $gmCompPipeline = Pipeline::firstOrCreate(
+            ['workspace_id' => $workspace->id, 'business_unit_id' => $gmComp->id, 'name' => 'GMComp Sales Pipeline'],
+            [
+                'description' => 'Pipeline awal untuk GMComp.',
+                'is_default' => true,
+                'is_active' => true,
+                'sort_order' => 1,
+            ]
+        );
+
+        foreach ([
+            $gunungPipeline->id => [
+                ['name' => 'Lead baru', 'slug' => 'lead-baru', 'color' => '#60a5fa', 'probability' => 10, 'sort_order' => 0],
+                ['name' => 'Terverifikasi', 'slug' => 'terverifikasi', 'color' => '#34d399', 'probability' => 20, 'sort_order' => 1],
+                ['name' => 'Discovery', 'slug' => 'discovery', 'color' => '#f59e0b', 'probability' => 30, 'sort_order' => 2],
+                ['name' => 'Qualified', 'slug' => 'qualified', 'color' => '#8b5cf6', 'probability' => 40, 'sort_order' => 3],
+                ['name' => 'Proposal dikirim', 'slug' => 'proposal-dikirim', 'color' => '#ec4899', 'probability' => 60, 'sort_order' => 4],
+                ['name' => 'Won', 'slug' => 'won', 'color' => '#10b981', 'probability' => 100, 'sort_order' => 5, 'is_won' => true],
+                ['name' => 'Lost', 'slug' => 'lost', 'color' => '#ef4444', 'probability' => 0, 'sort_order' => 6, 'is_lost' => true],
+            ],
+            $gmCompPipeline->id => [
+                ['name' => 'Pertanyaan baru', 'slug' => 'pertanyaan-baru', 'color' => '#60a5fa', 'probability' => 10, 'sort_order' => 0],
+                ['name' => 'Kebutuhan diketahui', 'slug' => 'kebutuhan-diketahui', 'color' => '#34d399', 'probability' => 25, 'sort_order' => 1],
+                ['name' => 'Penawaran diberikan', 'slug' => 'penawaran-diberikan', 'color' => '#f59e0b', 'probability' => 45, 'sort_order' => 2],
+                ['name' => 'Menunggu konfirmasi', 'slug' => 'menunggu-konfirmasi', 'color' => '#8b5cf6', 'probability' => 60, 'sort_order' => 3],
+                ['name' => 'Transaksi berhasil', 'slug' => 'transaksi-berhasil', 'color' => '#10b981', 'probability' => 100, 'sort_order' => 4, 'is_won' => true],
+                ['name' => 'Tidak jadi', 'slug' => 'tidak-jadi', 'color' => '#ef4444', 'probability' => 0, 'sort_order' => 5, 'is_lost' => true],
+            ],
+        ] as $pipelineId => $stages) {
+            foreach ($stages as $stage) {
+                PipelineStage::firstOrCreate(
+                    ['pipeline_id' => $pipelineId, 'slug' => $stage['slug']],
+                    $stage + ['is_active' => true]
+                );
+            }
+        }
 
         $quotes = [
             ['content' => 'Kemajuan kecil yang dikerjakan konsisten lebih berharga daripada rencana besar yang tidak pernah dimulai.', 'author' => 'TeamGM'],

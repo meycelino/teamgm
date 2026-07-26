@@ -5,9 +5,11 @@ import { Head, useForm } from '@inertiajs/vue3';
 const props = defineProps<{
     workspaceId: number | null;
     members: any[];
+    businessUnits?: any[];
 }>();
 
 const form = useForm({
+    business_unit_id: null as number | null,
     name: '',
     code: '',
     description: '',
@@ -50,6 +52,18 @@ const colorOptions = ['#6366f1','#8b5cf6','#ec4899','#ef4444','#f59e0b','#10b981
                             :style="{ backgroundColor: color }"
                         />
                     </div>
+                </div>
+
+                <!-- Name -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Business Unit</label>
+                    <select
+                        v-model="form.business_unit_id"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+                    >
+                        <option :value="null">Pilih unit bisnis...</option>
+                        <option v-for="unit in (businessUnits ?? [])" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                    </select>
                 </div>
 
                 <!-- Name -->

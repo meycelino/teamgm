@@ -5,9 +5,11 @@ import { Head, useForm } from '@inertiajs/vue3';
 const props = defineProps<{
     project: any;
     members: any[];
+    businessUnits?: any[];
 }>();
 
 const form = useForm({
+    business_unit_id: props.project.business_unit_id ?? null as number | null,
     name: props.project.name ?? '',
     code: props.project.code ?? '',
     description: props.project.description ?? '',
@@ -60,6 +62,13 @@ const submit = () => {
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Business Unit</label>
+                        <select v-model="form.business_unit_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
+                            <option :value="null">Pilih unit bisnis...</option>
+                            <option v-for="unit in (businessUnits ?? [])" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                        </select>
+                    </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Project Manager</label>
                         <select v-model="form.manager_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white">
