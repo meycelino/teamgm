@@ -100,7 +100,7 @@ class Task extends Model
 
     public function comments(): HasMany
     {
-        return $this->hasMany(TaskComment::class)->orderBy('created_at');
+        return $this->hasMany(TaskComment::class)->orderByDesc('created_at')->orderByDesc('id');
     }
 
     public function attachments(): HasMany

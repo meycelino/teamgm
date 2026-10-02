@@ -13,6 +13,7 @@ class ChecklistItemController extends Controller
     public function store(Request $request, Task $task, TaskChecklist $checklist): JsonResponse
     {
         $this->authorize('update', $task);
+        $this->ensureBelongsToTask($task, $checklist);
 
         $validated = $request->validate(['content' => 'required|string|max:500']);
 
@@ -25,6 +26,7 @@ class ChecklistItemController extends Controller
     public function update(Request $request, Task $task, TaskChecklist $checklist, TaskChecklistItem $item): JsonResponse
     {
         $this->authorize('update', $task);
+        $this->ensureBelongsToTask($task, $checklist, $item);
 
         $validated = $request->validate([
             'content'    => 'sometimes|required|string|max:500',
@@ -44,9 +46,16 @@ class ChecklistItemController extends Controller
     public function destroy(Task $task, TaskChecklist $checklist, TaskChecklistItem $item): JsonResponse
     {
         $this->authorize('update', $task);
+        $this->ensureBelongsToTask($task, $checklist, $item);
 
         $item->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    private function ensureBelongsToTask(Task $task, TaskChecklist $checklist, ?TaskChecklistItem $item = null): void
+    {
+        abort_unless($checklist->task_id === $task->id, 404);
+        abort_if($item && $item->checklist_id !== $checklist->id, 404);
     }
 }

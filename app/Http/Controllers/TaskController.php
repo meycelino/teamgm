@@ -89,14 +89,15 @@ class TaskController extends Controller
 
         abort_if($column->board?->project_id !== $project->id, 422, 'Kolom board tidak sesuai dengan project.');
 
-        $order = Task::where('board_column_id', $column->id)->max('order') + 1;
+        // Keep new work visible at the top of the column while preserving the team's manual order for existing tasks.
+        Task::where('board_column_id', $column->id)->whereNull('parent_task_id')->increment('order');
 
         $task = Task::create(array_merge($validated, [
             'board_id'    => $column->board_id,
             'reporter_id' => $request->user()->id,
             'status'      => $column->auto_complete ? 'done' : 'todo',
             'progress'    => $column->auto_complete ? 100 : 0,
-            'order'       => $order,
+            'order'       => 0,
         ]));
 
         $this->notificationService->notifyTaskCreated($task->load('project'), $request->user());

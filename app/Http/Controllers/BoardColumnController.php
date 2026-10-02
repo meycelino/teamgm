@@ -15,6 +15,7 @@ class BoardColumnController extends Controller
     public function store(Request $request, Project $project, Board $board): RedirectResponse
     {
         $this->authorize('update', $project);
+        $this->ensureBelongsToProject($project, $board);
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
@@ -44,6 +45,7 @@ class BoardColumnController extends Controller
     public function update(Request $request, Project $project, Board $board, BoardColumn $column): JsonResponse
     {
         $this->authorize('update', $project);
+        $this->ensureBelongsToProject($project, $board, $column);
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
@@ -66,6 +68,7 @@ class BoardColumnController extends Controller
     public function destroy(Request $request, Project $project, Board $board, BoardColumn $column): RedirectResponse
     {
         $this->authorize('update', $project);
+        $this->ensureBelongsToProject($project, $board, $column);
 
         $validated = $request->validate([
             'move_to_column_id' => ['nullable', Rule::exists('board_columns', 'id')->where(fn ($query) => $query->where('board_id', $board->id))],
@@ -91,6 +94,7 @@ class BoardColumnController extends Controller
     public function reorder(Request $request, Project $project, Board $board): JsonResponse
     {
         $this->authorize('update', $project);
+        $this->ensureBelongsToProject($project, $board);
 
         $validated = $request->validate([
             'ids' => 'required|array|min:1',
@@ -102,5 +106,11 @@ class BoardColumnController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    private function ensureBelongsToProject(Project $project, Board $board, ?BoardColumn $column = null): void
+    {
+        abort_unless($board->project_id === $project->id, 404);
+        abort_if($column && $column->board_id !== $board->id, 404);
     }
 }

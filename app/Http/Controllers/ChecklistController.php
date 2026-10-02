@@ -30,6 +30,7 @@ class ChecklistController extends Controller
     public function update(Request $request, Task $task, TaskChecklist $checklist): JsonResponse
     {
         $this->authorize('update', $task);
+        abort_unless($checklist->task_id === $task->id, 404);
 
         $validated = $request->validate([
             'title' => 'required_without:name|string|max:200',
@@ -44,6 +45,7 @@ class ChecklistController extends Controller
     public function destroy(Task $task, TaskChecklist $checklist): JsonResponse
     {
         $this->authorize('update', $task);
+        abort_unless($checklist->task_id === $task->id, 404);
 
         $checklist->delete();
 

@@ -526,7 +526,7 @@ async function addComment() {
         content: newComment.value,
     });
 
-    localTask.value.comments.push(response.data);
+    localTask.value.comments.unshift(response.data);
     newComment.value = '';
     showToast('Komentar berhasil ditambahkan.');
 }
@@ -557,6 +557,14 @@ function groupedReactions(comment: any) {
     }
 
     return Array.from(groups.values()) as ReactionGroup[];
+}
+
+// One chip per emoji: the default options first, then any other emoji already used on the comment.
+function reactionChips(comment: any) {
+    const groups = groupedReactions(comment);
+    const chips = reactionOptions.map((emoji) => groups.find((group) => group.emoji === emoji) ?? { emoji, count: 0, users: [] as string[], reacted: false });
+
+    return chips.concat(groups.filter((group) => !reactionOptions.includes(group.emoji)));
 }
 
 function startEditComment(comment: any) {
@@ -1054,7 +1062,22 @@ watch(descriptionDraft, (value) => {
                             <ChatBubbleLeftRightIcon class="w-5 h-5" />
                             Komentar
                         </h2>
-                        <div class="space-y-3 mb-4">
+                        <form @submit.prevent="addComment" class="space-y-2 mb-5">
+                            <textarea
+                                ref="newCommentEditorRef"
+                                v-model="newComment"
+                                rows="3"
+                                class="w-full text-sm rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white resize-none overflow-hidden"
+                                placeholder="Tulis komentar..."
+                                @input="onNewCommentInput"
+                                @keydown="onNewCommentKeydown"
+                            />
+                            <div class="flex items-center justify-between gap-3">
+                                <p class="text-[11px] text-gray-400">Gunakan `Ctrl+Enter` atau `Cmd+Enter` untuk kirim cepat.</p>
+                                <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg">Kirim</button>
+                            </div>
+                        </form>
+                        <div class="space-y-3">
                             <div v-for="comment in localTask.comments" :key="comment.id" class="flex gap-3">
                                 <img :src="comment.user?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(comment.user?.name ?? 'User')}&background=6366f1&color=fff`" :alt="comment.user?.name" class="w-8 h-8 rounded-full" />
                                 <div class="flex-1 bg-gray-50 dark:bg-gray-900 rounded-lg p-3">
@@ -1078,33 +1101,21 @@ watch(descriptionDraft, (value) => {
                                         </div>
                                     </div>
                                     <p v-else class="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-line">{{ comment.content }}</p>
-                                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                                    <div class="mt-3 flex flex-wrap items-center gap-1.5">
                                         <button
-                                            v-for="emoji in reactionOptions"
-                                            :key="emoji"
-                                            type="button"
-                                            class="rounded-full border px-2.5 py-1 text-sm transition-colors"
-                                            :class="[
-                                                groupedReactions(comment).some((reaction: any) => reaction.emoji === emoji && reaction.reacted)
-                                                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                                                    : 'border-gray-200 bg-white text-gray-500 hover:border-indigo-200 hover:text-indigo-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
-                                            ]"
-                                            :disabled="reactionProcessing[`${comment.id}:${emoji}`]"
-                                            @click="toggleReaction(comment, emoji)"
-                                        >
-                                            {{ emoji }}
-                                        </button>
-
-                                        <button
-                                            v-for="reaction in groupedReactions(comment)"
+                                            v-for="reaction in reactionChips(comment)"
                                             :key="`${comment.id}-${reaction.emoji}`"
                                             type="button"
-                                            class="rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
-                                            :class="reaction.reacted ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'"
-                                            :title="reaction.users.join(', ')"
+                                            class="inline-flex h-7 items-center gap-1 rounded-full border px-2 text-sm leading-none transition-colors disabled:opacity-60"
+                                            :class="reaction.reacted
+                                                ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-500/20 dark:text-indigo-200'
+                                                : 'border-gray-200 bg-white text-gray-600 hover:border-indigo-200 hover:bg-indigo-50/50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'"
+                                            :title="reaction.users.length ? reaction.users.join(', ') : 'Beri reaksi'"
+                                            :disabled="reactionProcessing[`${comment.id}:${reaction.emoji}`]"
                                             @click="toggleReaction(comment, reaction.emoji)"
                                         >
-                                            {{ reaction.emoji }} {{ reaction.count }}
+                                            <span style="font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif">{{ reaction.emoji }}</span>
+                                            <span v-if="reaction.count > 0" class="text-xs font-medium">{{ reaction.count }}</span>
                                         </button>
                                     </div>
                                     <div v-if="canEditComment(comment)" class="flex items-center gap-3 mt-2">
@@ -1115,21 +1126,6 @@ watch(descriptionDraft, (value) => {
                             </div>
                             <p v-if="localTask.comments.length === 0" class="text-sm text-gray-400">Belum ada komentar.</p>
                         </div>
-                        <form @submit.prevent="addComment" class="space-y-2">
-                            <textarea
-                                ref="newCommentEditorRef"
-                                v-model="newComment"
-                                rows="3"
-                                class="w-full text-sm rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white resize-none overflow-hidden"
-                                placeholder="Tulis komentar..."
-                                @input="onNewCommentInput"
-                                @keydown="onNewCommentKeydown"
-                            />
-                            <p class="text-[11px] text-gray-400">Gunakan `Ctrl+Enter` atau `Cmd+Enter` untuk kirim cepat.</p>
-                            <div class="flex justify-end">
-                                <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg">Kirim</button>
-                            </div>
-                        </form>
                     </section>
                 </div>
 

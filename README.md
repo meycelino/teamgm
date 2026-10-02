@@ -27,15 +27,10 @@ MWork Project Hub adalah aplikasi internal berbasis Laravel, Inertia, dan Vue un
 
 ## Setup Lokal
 
+Pastikan PHP 8.3+ beserta ekstensi SQLite, Composer, dan Node.js 22.12+ tersedia di `PATH`. Dari PowerShell pada folder proyek, jalankan:
+
 ```bash
-composer install
-npm install
-cp .env.example .env
-php artisan key:generate
-touch database/database.sqlite
-php artisan migrate --seed
-php artisan storage:link
-npm run build
+composer run setup
 ```
 
 Jalankan server development:

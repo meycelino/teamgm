@@ -1,128 +1,75 @@
-# Shared Hosting Upload Guide
+# Panduan Upload Shared Hosting (MySQL + phpMyAdmin, tanpa npm di server)
 
-Panduan ini untuk menampilkan MWork Project Hub di shared hosting tanpa SSH, misalnya ketika semua proses build dilakukan di laptop lalu file diupload lewat File Manager/cPanel.
+Semua proses build dilakukan di laptop. Server cukup menerima 1 file zip + 1 file `.sql`.
 
-## Struktur Upload Yang Disarankan
+## Syarat hosting
 
-Pakai struktur ini kalau hosting mengizinkan folder di luar `public_html`:
+- PHP **8.3+** (cPanel → *Select PHP Version* / *MultiPHP Manager*).
+- Ekstensi PHP: `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `gd`, `curl`, `zip`.
+- MySQL 8 / MariaDB 10.4+ dan Apache `mod_rewrite` (standar cPanel).
 
-```text
-home_user/
-├── gunungmedia-laravel/
-│   ├── app/
-│   ├── bootstrap/
-│   ├── config/
-│   ├── database/
-│   ├── resources/
-│   ├── routes/
-│   ├── storage/
-│   ├── vendor/
-│   ├── .env
-│   └── ...
-└── public_html/
-    ├── index.php
-    ├── .htaccess
-    ├── build/
-    ├── favicon.svg
-    └── robots.txt
+## 1. Siapkan file di laptop
+
+Dari root project, di PowerShell:
+
+```powershell
+# a. Database: nyalakan MySQL di XAMPP Control Panel dulu
+powershell -ExecutionPolicy Bypass -File scripts\export-mysql-sql.ps1
+
+# b. Aplikasi
+powershell -ExecutionPolicy Bypass -File scripts\build-shared-hosting-bundle.ps1 -AppUrl https://team.gunungmedia.com
 ```
 
-Jangan taruh seluruh source Laravel langsung di `public_html` kalau bisa dihindari. Folder `app`, `vendor`, `.env`, `database`, dan `storage` sebaiknya tidak bisa diakses publik.
+Hasil di folder `build\`:
 
-## Langkah Lokal Sebelum Upload
+- `teamgm-database.sql` → struktur + data dari `database\database.sqlite` lokal
+- `teamgm-app-shared-hosting.zip` → aplikasi (`teamgm-app\`) + `public_html\`
 
-Jalankan dari laptop:
+Opsi skrip zip: `-AppFolder nama` (default `teamgm-app`, **pakai nama unik per project** agar tidak saling menimpa),
+`-DbName`, `-DbUser`, `-DbPass` untuk langsung mengisi `.env`.
 
-```bash
-composer install
-npm install
-npm run build
-php artisan migrate --seed
-php artisan storage:link
-```
+## 2. Buat database di cPanel
 
-Kalau ingin memakai data lokal sebagai demo/display, upload juga:
+1. cPanel → **MySQL Databases** → buat database, mis. `namauser_teamgm`.
+2. Buat user + password, lalu **Add User To Database** dengan *ALL PRIVILEGES*.
+3. cPanel → **phpMyAdmin** → pilih database tadi → tab **Import** → pilih `teamgm-database.sql` → **Go**.
 
-```text
-database/database.sqlite
-```
+## 3. Upload aplikasi
 
-## Membuat Bundle Otomatis
-
-Jalankan:
-
-```bash
-bash scripts/build-shared-hosting-bundle.sh
-```
-
-Output akan dibuat di:
-
-```text
-build/shared-hosting/
-```
-
-Upload isi:
-
-- `build/shared-hosting/gunungmedia-laravel` ke folder `gunungmedia-laravel`
-- `build/shared-hosting/public_html` ke folder `public_html`
-
-Lalu rename:
-
-```text
-gunungmedia-laravel/.env.shared-hosting.example
-```
-
-menjadi:
-
-```text
-gunungmedia-laravel/.env
-```
-
-Isi `APP_KEY` dari `.env` lokal atau hasil:
-
-```bash
-php artisan key:generate --show
-```
-
-## Setting `.env` Untuk Display/Demo
-
-Gunakan SQLite supaya tidak perlu import MySQL:
+1. File Manager → folder **home** (satu level di atas `public_html`) → upload zip → **Extract**.
+2. Pindahkan **isi** folder `public_html` hasil ekstrak ke document root subdomain
+   (cPanel → *Domains*, mis. `public_html/team`). Aktifkan *Show Hidden Files* agar `.htaccess` ikut.
+   Jangan menimpa `index.php`/`.htaccess` milik website utama.
+3. Edit `teamgm-app/.env`, isi bagian database sesuai langkah 2:
 
 ```env
-APP_URL=https://gunungmedia.com
-APP_DEBUG=true
-DB_CONNECTION=sqlite
-QUEUE_CONNECTION=sync
-FILESYSTEM_DISK=public
+DB_DATABASE=namauser_teamgm
+DB_USERNAME=namauser_teamgm
+DB_PASSWORD="password-database"
 ```
 
-Untuk demo, `APP_DEBUG=true` memudahkan melihat error. Untuk production serius, ubah ke `false`.
-
-## Jika Hosting Tidak Bisa Folder Di Luar public_html
-
-Alternatif terakhir:
+Struktur akhir:
 
 ```text
-public_html/
-├── app/
-├── bootstrap/
-├── config/
-├── database/
-├── public/
-├── resources/
-├── routes/
-├── storage/
-├── vendor/
-├── .env
-└── index.php
+/home/namauser/
+├── teamgm-app/          ← aplikasi (tidak bisa diakses publik)
+└── public_html/team/    ← index.php, .htaccess, build/
 ```
 
-Pada pola ini, perlu proteksi `.htaccess` tambahan agar folder Laravel tidak terbuka publik. Pola ini kurang ideal dan hanya disarankan untuk demo.
+## 4. Selesai
 
-## Batasan Shared Hosting Tanpa SSH
+Buka situs dan login dengan akun yang ada di data laptop.
+File upload (avatar, lampiran) disajikan lewat Laravel di `/storage/...`, tidak perlu `storage:link`.
 
-- Tidak bisa menjalankan migration langsung di server.
-- Tidak ideal untuk queue worker.
-- Update aplikasi harus upload ulang file hasil build.
-- Kalau error 500, debugging bergantung pada log hosting dan `storage/logs/laravel.log`.
-- Untuk aplikasi yang dipakai serius setiap hari, VPS tetap lebih sehat.
+## Backup & update
+
+- **Backup data**: phpMyAdmin → *Export* (database) + download `teamgm-app/storage/app` (file upload).
+- **Update kode**: upload zip baru, ekstrak, kembalikan `teamgm-app/.env` lama. Database MySQL tidak tersentuh.
+  Jika ada migrasi baru, jalankan di terminal cPanel: `cd ~/teamgm-app && php artisan migrate --force`.
+
+## Troubleshooting
+
+- Error 500: lihat `teamgm-app/storage/logs/laravel.log`.
+- "Access denied for user": cek `DB_USERNAME`/`DB_PASSWORD` dan pastikan user sudah ditambahkan ke database.
+- Login kembali ke halaman login: `SESSION_DOMAIN` di `.env` harus sama dengan domain yang dipakai.
+- Tampilan tanpa CSS: pastikan folder `build/` ada di document root.
